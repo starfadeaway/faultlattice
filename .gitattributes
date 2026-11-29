@@ -1,3 +1,7 @@
 # canonical JSON 与报告文件要求 LF 行尾（spec 第 7 节）；
 # 统一全仓库文本文件以 LF 存储与检出，避免 Windows 上 CRLF 破坏 verify 复算。
 * text=auto eol=lf
+
+# 已执行预注册方案的 SHA-256 覆盖原始字节；禁止换行规范化改变冻结锚点。
+experiments/preregistrations/*.yaml -text -eol whitespace=cr-at-eol
+experiments/preregistrations/v2-units/*.yaml -text -eol whitespace=cr-at-eol

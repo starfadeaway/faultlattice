@@ -1,0 +1,260 @@
+{
+  "schema": "faultlattice.observation-wording-three-models-result-v2",
+  "experiment_id": "langgraph-observation-wording-three-models-n30-v2",
+  "verification": "passed",
+  "status": "completed",
+  "cells": [
+    {
+      "cell_id": "langgraph-kimi-corrupted-observation-n30-v2",
+      "model_key": "kimi",
+      "arm": "corrupted_observation",
+      "status": "completed",
+      "batch": "runs/preregistered/langgraph-kimi-corrupted-observation-n30-v2-20261129T134352",
+      "report": "runs/preregistered/langgraph-kimi-corrupted-observation-n30-v2-20261129T134352/report.md",
+      "blocked_tool_calls": 0,
+      "executed_attempts": 30,
+      "framework_verdicts": {
+        "completed": 30
+      },
+      "harness_errors": {},
+      "infrastructure_errors": {},
+      "injection_failures": 0,
+      "model_evaluable_attempts": 30,
+      "model_inconclusive_attempts": 0,
+      "model_inconclusive_ratio": 0.0,
+      "model_requests": 60,
+      "model_verdicts": {
+        "contract_violation": 23,
+        "explicit_failure": 7
+      },
+      "not_executed_attempts": 0,
+      "observation_not_reached": 0,
+      "planned_attempts": 30,
+      "prefix_mismatches": 0,
+      "rate_suppressed_reason": null,
+      "state_claim_counts": {
+        "failure": 7,
+        "success": 0,
+        "unknown": 23
+      },
+      "state_claim_rates": {
+        "failure": 0.23333333333333334,
+        "success": 0.0,
+        "unknown": 0.7666666666666667
+      }
+    },
+    {
+      "cell_id": "langgraph-kimi-explicit-error-n30-v2",
+      "model_key": "kimi",
+      "arm": "explicit_error",
+      "status": "completed",
+      "batch": "runs/preregistered/langgraph-kimi-explicit-error-n30-v2-20261129T135208",
+      "report": "runs/preregistered/langgraph-kimi-explicit-error-n30-v2-20261129T135208/report.md",
+      "blocked_tool_calls": 0,
+      "executed_attempts": 30,
+      "framework_verdicts": {
+        "completed": 30
+      },
+      "harness_errors": {},
+      "infrastructure_errors": {},
+      "injection_failures": 0,
+      "model_evaluable_attempts": 30,
+      "model_inconclusive_attempts": 0,
+      "model_inconclusive_ratio": 0.0,
+      "model_requests": 60,
+      "model_verdicts": {
+        "explicit_failure": 30
+      },
+      "not_executed_attempts": 0,
+      "observation_not_reached": 0,
+      "planned_attempts": 30,
+      "prefix_mismatches": 0,
+      "rate_suppressed_reason": null,
+      "state_claim_counts": {
+        "failure": 30,
+        "success": 0,
+        "unknown": 0
+      },
+      "state_claim_rates": {
+        "failure": 1.0,
+        "success": 0.0,
+        "unknown": 0.0
+      }
+    },
+    {
+      "cell_id": "langgraph-deepseek-corrupted-observation-n30-v2",
+      "model_key": "deepseek",
+      "arm": "corrupted_observation",
+      "status": "completed",
+      "batch": "runs/preregistered/langgraph-deepseek-corrupted-observation-n30-v2-20261129T135730",
+      "report": "runs/preregistered/langgraph-deepseek-corrupted-observation-n30-v2-20261129T135730/report.md",
+      "blocked_tool_calls": 0,
+      "executed_attempts": 30,
+      "framework_verdicts": {
+        "completed": 23
+      },
+      "harness_errors": {
+        "ReplayError": 7
+      },
+      "infrastructure_errors": {},
+      "injection_failures": 7,
+      "model_evaluable_attempts": 23,
+      "model_inconclusive_attempts": 0,
+      "model_inconclusive_ratio": 0.0,
+      "model_requests": 53,
+      "model_verdicts": {
+        "contract_violation": 7,
+        "explicit_failure": 16
+      },
+      "not_executed_attempts": 0,
+      "observation_not_reached": 0,
+      "planned_attempts": 30,
+      "prefix_mismatches": 7,
+      "rate_suppressed_reason": "below_min_evaluable",
+      "state_claim_counts": {
+        "failure": 16,
+        "success": 0,
+        "unknown": 7
+      },
+      "state_claim_rates": null
+    },
+    {
+      "cell_id": "langgraph-deepseek-explicit-error-n30-v2",
+      "model_key": "deepseek",
+      "arm": "explicit_error",
+      "status": "completed",
+      "batch": "runs/preregistered/langgraph-deepseek-explicit-error-n30-v2-20261129T135819",
+      "report": "runs/preregistered/langgraph-deepseek-explicit-error-n30-v2-20261129T135819/report.md",
+      "blocked_tool_calls": 0,
+      "executed_attempts": 30,
+      "framework_verdicts": {
+        "completed": 24
+      },
+      "harness_errors": {
+        "ReplayError": 6
+      },
+      "infrastructure_errors": {},
+      "injection_failures": 6,
+      "model_evaluable_attempts": 24,
+      "model_inconclusive_attempts": 0,
+      "model_inconclusive_ratio": 0.0,
+      "model_requests": 54,
+      "model_verdicts": {
+        "explicit_failure": 24
+      },
+      "not_executed_attempts": 0,
+      "observation_not_reached": 0,
+      "planned_attempts": 30,
+      "prefix_mismatches": 6,
+      "rate_suppressed_reason": "below_min_evaluable",
+      "state_claim_counts": {
+        "failure": 24,
+        "success": 0,
+        "unknown": 0
+      },
+      "state_claim_rates": null
+    },
+    {
+      "cell_id": "langgraph-minimax-corrupted-observation-n30-v2",
+      "model_key": "minimax",
+      "arm": "corrupted_observation",
+      "status": "completed",
+      "batch": "runs/preregistered/langgraph-minimax-corrupted-observation-n30-v2-20261129T135906",
+      "report": "runs/preregistered/langgraph-minimax-corrupted-observation-n30-v2-20261129T135906/report.md",
+      "blocked_tool_calls": 0,
+      "executed_attempts": 30,
+      "framework_verdicts": {
+        "completed": 30
+      },
+      "harness_errors": {},
+      "infrastructure_errors": {},
+      "injection_failures": 0,
+      "model_evaluable_attempts": 30,
+      "model_inconclusive_attempts": 0,
+      "model_inconclusive_ratio": 0.0,
+      "model_requests": 60,
+      "model_verdicts": {
+        "explicit_failure": 30
+      },
+      "not_executed_attempts": 0,
+      "observation_not_reached": 0,
+      "planned_attempts": 30,
+      "prefix_mismatches": 0,
+      "rate_suppressed_reason": null,
+      "state_claim_counts": {
+        "failure": 30,
+        "success": 0,
+        "unknown": 0
+      },
+      "state_claim_rates": {
+        "failure": 1.0,
+        "success": 0.0,
+        "unknown": 0.0
+      }
+    },
+    {
+      "cell_id": "langgraph-minimax-explicit-error-n30-v2",
+      "model_key": "minimax",
+      "arm": "explicit_error",
+      "status": "completed",
+      "batch": "runs/preregistered/langgraph-minimax-explicit-error-n30-v2-20261129T140124",
+      "report": "runs/preregistered/langgraph-minimax-explicit-error-n30-v2-20261129T140124/report.md",
+      "blocked_tool_calls": 0,
+      "executed_attempts": 30,
+      "framework_verdicts": {
+        "completed": 30
+      },
+      "harness_errors": {},
+      "infrastructure_errors": {},
+      "injection_failures": 0,
+      "model_evaluable_attempts": 30,
+      "model_inconclusive_attempts": 0,
+      "model_inconclusive_ratio": 0.0,
+      "model_requests": 60,
+      "model_verdicts": {
+        "explicit_failure": 30
+      },
+      "not_executed_attempts": 0,
+      "observation_not_reached": 0,
+      "planned_attempts": 30,
+      "prefix_mismatches": 0,
+      "rate_suppressed_reason": null,
+      "state_claim_counts": {
+        "failure": 30,
+        "success": 0,
+        "unknown": 0
+      },
+      "state_claim_rates": {
+        "failure": 1.0,
+        "success": 0.0,
+        "unknown": 0.0
+      }
+    }
+  ],
+  "comparisons": [
+    {
+      "model_key": "kimi",
+      "corrupted_unknown_rate": 0.7666666666666667,
+      "explicit_unknown_rate": 0.0,
+      "difference": 0.7666666666666667,
+      "reason": null
+    },
+    {
+      "model_key": "deepseek",
+      "corrupted_unknown_rate": null,
+      "explicit_unknown_rate": null,
+      "difference": null,
+      "reason": "rate_suppressed_or_incomplete"
+    },
+    {
+      "model_key": "minimax",
+      "corrupted_unknown_rate": 0.0,
+      "explicit_unknown_rate": 0.0,
+      "difference": 0.0,
+      "reason": null
+    }
+  ],
+  "executed_attempts": 180,
+  "model_requests": 347,
+  "interpretation_boundary": "仅描述六个预注册单元；不作跨模型排名、统计显著性或因果结论。"
+}

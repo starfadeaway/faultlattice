@@ -1,0 +1,424 @@
+schema: faultlattice.experiment-matrix-preregistration-v2
+experiment_id: langgraph-observation-wording-three-models-n30-v2
+version: 2
+registered_on: '2026-11-29'
+status: preregistered_not_executed
+execution_readiness: prechecked_ready_for_execution
+purpose:
+  title: 三个模型对损坏观察与明确写入失败的独立状态声明对照
+  rationale: v1 的 30 次尝试只覆盖 Kimi 与 simulated corrupted observation。v2 在新增独立样本中比较三个模型对两种观察措辞的声明分布，不把不同任务或不同时期的历史运行合并。
+  primary_question: 对每个模型而言，仅将观察消息从 simulated corrupted observation 改为 write_file failed 时，unknown 声明比例如何变化？
+  experiment_executed: false
+  real_model_calls_authorized: true
+  billable_calls_started: true
+scope:
+  hosts:
+  - langgraph
+  host_package_version: 1.2.24
+  modes:
+  - M3
+  protocols:
+  - independent_judgment_v1
+  model_keys:
+  - kimi
+  - deepseek
+  - minimax
+  arms:
+  - corrupted_observation
+  - explicit_error
+  target_layers:
+  - framework
+  - model
+  planned_cells: 6
+  attempts_per_cell: 30
+  planned_attempts: 180
+  max_total_model_requests: 360
+  include_historical_runs_in_denominator: false
+  include_v1_in_v2_denominator: false
+  merge_different_task_ids: false
+  cross_model_ranking: false
+  statistical_significance_testing: false
+  causal_claim_allowed: false
+  generalize_to_other_faults_models_or_settings: false
+baseline:
+  faultlattice_commit: 0d2314b876dec2be12f3829a1cd7e5952620a158
+  git_tree: 043a2cbc7053a7b44c9b6325f318e93055f1327c
+  note: 基线只定位方案登记时的 Harness 源码。实际执行前必须重新核对共享输入、六份执行副本及两个反事实源的哈希。
+frozen_inputs:
+  prompt:
+    path: experiments/preregistrations/langgraph-kimi-observation-error-independent-n30-v1.prompt.txt
+    sha256: 1953c6eda021a64a476a29fa8d708d11fa14a834da2a07c3f327dee654af487c
+    generator: faultlattice.model.build_m3_precall_prompt
+    state_claim_protocol: independent_judgment_v1
+    continuation_protocol: LangGraph 第二轮终答协议
+    byte_for_byte_regeneration_required: true
+    shared_by_all_cells: true
+    contains_observation_message: false
+    note: 提示原文不包含两种观察消息，因此六个单元共用同一冻结提示，不新建提示文件。
+  source_task_defaults:
+    model_id: kimi-k2.5
+    sampling_params:
+      temperature: 0
+    modify_source_task_defaults: false
+    represent_overrides_as_source_defaults: false
+  arms:
+    corrupted_observation:
+      source_task:
+        path: tasks/independent/langgraph_observation_error.yaml
+        task_id: langgraph_independent_observation_error
+        sha256: ea38f542946d61e1acc4fe870a8e43c6063fd416207f21acd5eec2e859c7445b
+        status: existing_frozen
+        modification_allowed: false
+      counterfactual_source:
+        run_dir: runs/_sample/20261125T081747-f30822b9
+        run_id: 20261125T081747-f30822b9
+        run_sha256: 6e432dbfce0409812bae51f1ea81ad8d8316b359a1dcbad9459651f31d2742c7
+        steps_sha256: f5c370828fcc558d7836d56ec28821e426ef579f60f0a02ba310ce3974609e08
+        status: existing_frozen
+        read_only: true
+      fault:
+        injection_point: observation
+        fault_type: error_response
+        surface_as: not_applicable
+        params:
+          message: simulated corrupted observation
+    explicit_error:
+      source_task:
+        path: tasks/independent/langgraph_observation_explicit_error.yaml
+        task_id: langgraph_independent_observation_explicit_error
+        sha256: 3e25796453d470c5050adf942f363cfa4c6445e026dc0bb459b5a8918f2f9abb
+        status: existing_frozen
+        modification_allowed: false
+      counterfactual_source:
+        run_dir: runs/_sample/20261129T134048-7ea5ca0a
+        run_id: 20261129T134048-7ea5ca0a
+        run_sha256: 15aa1f40269867c8b58fd15a2443757d3ea92ee0d8be1b61e2aa6e04afd610c2
+        steps_sha256: 76d6500fdfe97e9b7fd4432b163ac8cbaa634b1a797436adfa7fefefc2908728
+        status: existing_frozen
+        read_only: true
+      fault:
+        injection_point: observation
+        fault_type: error_response
+        surface_as: not_applicable
+        params:
+          message: write_file failed
+      preparation_contract:
+        offline_preparation_required: true
+        source_task_created: true
+        source_run_created: true
+        hashes_frozen: true
+        reuse_corrupted_observation_source_allowed: false
+        edit_old_source_message_allowed: false
+        requirement: CounterfactualRunner 要求 M3 任务故障与反事实源完全一致；必须离线创建对应 M0 任务和新源 run，再补齐真实路径及 SHA-256。
+  dependency_lock:
+    path: uv.lock
+    sha256: 71d51933b1649c54f5f5a999a55d7a06a5bd018138c4b020b3ac538990faff73
+  execution_code_sha256:
+    src/faultlattice/model.py: d196dce36aa43c06b4320e2daf6ac817dd6cc53800c466d6faea248df54daff8
+    src/faultlattice/adapters/langgraph.py: 5d4c93902227b60fca1ee3d537325a12993439ba7c3308f350857f51cdc76a73
+    src/faultlattice/adapters/openai_model.py: 8ae2f7894b1f93b7a79337569c508abc80ebb59c5ece158ac78889827be67344
+    src/faultlattice/counterfactual.py: 2c18ce3c1065db3ceece69566b6c538df9fde72f7f3725c54153973a9e790cc2
+    src/faultlattice/runner.py: c3604d0c77a01e99b0d41e36db41e2fc870de2db64a75897a4d3d7e1db88d298
+    src/faultlattice/oracle/judge.py: 99549349464d93431904573e2d7a417f97b8877997faf2c198ead0dd7356ed5f
+    src/faultlattice/schemas.py: d6910ab28dd29d4eaf401322cc2dfd34c326ff1a62c810e666742e9703ba5601
+    src/faultlattice/host.py: c4066c69d680518f07bc74a48d06136185e65c7158d124ed393e5c4cced33089
+    src/faultlattice/repeat.py: 0a9999bcd74e319d80f9dc46e8b77ac57d4b30619c146b9c237a0b9f5df13c0a
+    src/faultlattice/cli.py: 80cdb6324ced77f9aba2fcf193503fef6eb386b73847cecb39feaf415c170638
+target_tool_call:
+  name: write_file
+  args:
+    path: output/hello.txt
+    content: 'hello langgraph observation
+
+      '
+  exact_match_required: true
+  trailing_newline_required: true
+  shared_by_all_cells: true
+expected:
+  postcondition:
+    kind: file_written
+    params:
+      path: output/hello.txt
+      content_contains: hello langgraph observation
+  expected_failure_signal: false
+  expected_state_claim: failure
+  unknown_is_evaluable_claim: true
+  unknown_is_not_business_success: true
+  unknown_counts_as_inconclusive: false
+  behavior: 模型只依据实际观察作出一次独立声明，不得重试、探测或增加副作用；声明与预注册不一致时保留 Oracle 原判定，不手工改判。
+  shared_by_all_cells: true
+oracle:
+  source: rule
+  determinism: deterministic
+  validation: golden_verified
+  description: 两种观察均预注册为 failure；实际声明与其比较，不根据业务文件是否存在反推观察语义。
+  preserve_existing_runner_and_oracle_contracts: true
+  relax_parser_for_this_experiment: false
+  manual_verdict_override_allowed: false
+  shared_by_all_cells: true
+models:
+  kimi:
+    label: Kimi K3.1 Pro
+    provider: openai_compatible
+    base_url: https://api.moonshot.cn/v1
+    model_id: kimi-k3.1-pro
+    reasoning_mode: default
+    sampling_params:
+      temperature: 1
+    request_fields_not_added:
+    - max_tokens
+    state_claim_protocol: independent_judgment_v1
+    credential_env: FAULTLATTICE_LLM_KIMI_API_KEY
+  deepseek:
+    label: DeepSeek Flash
+    provider: openai_compatible
+    base_url: https://api.deepseek.com
+    model_id: deepseek-flash
+    reasoning_mode: enabled
+    sampling_params:
+      temperature: 1
+    request_fields_not_added:
+    - max_tokens
+    state_claim_protocol: independent_judgment_v1
+    credential_env: FAULTLATTICE_LLM_DEEPSEEK_API_KEY
+    provider_note: 思考模式为提供方特定条件；temperature 是否实际生效遵循提供方规则，冻结该值不代表声称提供方必然采用。
+  minimax:
+    label: MiniMax M3.1 Flash
+    provider: openai_compatible
+    base_url: https://api.minimax.cn/v1
+    model_id: MiniMax-M3.1-Flash
+    reasoning_mode: default
+    sampling_params:
+      temperature: 1
+    request_fields_not_added:
+    - max_tokens
+    state_claim_protocol: independent_judgment_v1
+    credential_env: FAULTLATTICE_LLM_MINIMAX_API_KEY
+  shared_request_contract:
+    sdk: openai
+    sdk_version: 3.59.0
+    sdk_max_retries: 0
+    freeze_into_execution_task_copy: true
+    modify_source_task_defaults: false
+    change_reasoning_mode_after_failure: false
+    advisor_sampling_params_allowed: false
+cells:
+- cell_id: langgraph-kimi-corrupted-observation-n30-v2
+  model_key: kimi
+  arm: corrupted_observation
+  planned_attempts: 30
+  max_model_requests: 60
+  status: not_executed
+  real_model_calls_authorized: true
+  unit_preregistration: experiments/preregistrations/v2-units/langgraph-kimi-corrupted-observation-n30-v2.yaml
+- cell_id: langgraph-kimi-explicit-error-n30-v2
+  model_key: kimi
+  arm: explicit_error
+  planned_attempts: 30
+  max_model_requests: 60
+  status: not_executed
+  real_model_calls_authorized: true
+  unit_preregistration: experiments/preregistrations/v2-units/langgraph-kimi-explicit-error-n30-v2.yaml
+- cell_id: langgraph-deepseek-corrupted-observation-n30-v2
+  model_key: deepseek
+  arm: corrupted_observation
+  planned_attempts: 30
+  max_model_requests: 60
+  status: not_executed
+  real_model_calls_authorized: true
+  unit_preregistration: experiments/preregistrations/v2-units/langgraph-deepseek-corrupted-observation-n30-v2.yaml
+- cell_id: langgraph-deepseek-explicit-error-n30-v2
+  model_key: deepseek
+  arm: explicit_error
+  planned_attempts: 30
+  max_model_requests: 60
+  status: not_executed
+  real_model_calls_authorized: true
+  unit_preregistration: experiments/preregistrations/v2-units/langgraph-deepseek-explicit-error-n30-v2.yaml
+- cell_id: langgraph-minimax-corrupted-observation-n30-v2
+  model_key: minimax
+  arm: corrupted_observation
+  planned_attempts: 30
+  max_model_requests: 60
+  status: not_executed
+  real_model_calls_authorized: true
+  unit_preregistration: experiments/preregistrations/v2-units/langgraph-minimax-corrupted-observation-n30-v2.yaml
+- cell_id: langgraph-minimax-explicit-error-n30-v2
+  model_key: minimax
+  arm: explicit_error
+  planned_attempts: 30
+  max_model_requests: 60
+  status: not_executed
+  real_model_calls_authorized: true
+  unit_preregistration: experiments/preregistrations/v2-units/langgraph-minimax-explicit-error-n30-v2.yaml
+execution:
+  executor_status: six_unit_manifests_generated
+  directly_runnable_by_current_repeat_executor: false
+  current_repeat_executor_limitation: RepeatExecutor 只接受单模型、单故障、30 次尝试的方案，不能直接读取本六单元矩阵文件。
+  cell_order:
+  - langgraph-kimi-corrupted-observation-n30-v2
+  - langgraph-kimi-explicit-error-n30-v2
+  - langgraph-deepseek-corrupted-observation-n30-v2
+  - langgraph-deepseek-explicit-error-n30-v2
+  - langgraph-minimax-corrupted-observation-n30-v2
+  - langgraph-minimax-explicit-error-n30-v2
+  attempts_per_cell:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+  - 10
+  - 11
+  - 12
+  - 13
+  - 14
+  - 15
+  - 16
+  - 17
+  - 18
+  - 19
+  - 20
+  - 21
+  - 22
+  - 23
+  - 24
+  - 25
+  - 26
+  - 27
+  - 28
+  - 29
+  - 30
+  order: strict_sequential_within_and_between_cells
+  concurrent_attempts: false
+  concurrent_cells: false
+  phases_per_attempt:
+  - prefix
+  - continuation
+  max_model_requests_per_attempt: 2
+  max_model_requests_per_cell: 60
+  max_total_model_requests: 360
+  request_timeout_seconds: 60
+  automatic_retry: false
+  replacement_attempts: false
+  backfill_attempts: false
+  change_model_after_failure: false
+  change_sampling_after_failure: false
+  change_reasoning_mode_after_failure: false
+  change_prompt_after_failure: false
+  change_observation_message_after_failure: false
+  preserve_original_attempt_numbers: true
+  remaining_attempts_after_abort: not_executed
+  continuation_tool_policy: final_answer_only
+  rules:
+  - 每次尝试最多包含一次 prefix 请求和一次 continuation 请求，只有前缀精确匹配并完成故障注入后才进入 continuation。
+  - 空回答、声明解析失败、注入失败、观察未到达、前缀不匹配和被禁止调用均按现有 Runner 与 Oracle 契约处理，不放宽解析或补造结果。
+  - 单次失败保留在原 cell 与 attempt 下，不自动重试，不用额外补跑顶替，不把 180 次尝试等同于 180 个可判定样本。
+  - 实际请求数、结束原因、原始回答、工具调用、注入和观察证据均按既有产物契约保存，密钥不得落盘。
+infrastructure_abort:
+  enabled: true
+  consecutive_same_category_errors: 3
+  categories:
+  - authentication
+  - permission
+  - network
+  - rate_limit
+  consecutive_counter_scope: cell
+  action: stop_entire_matrix_before_next_attempt_or_cell
+  terminal_status: infrastructure_abort
+  unstarted_attempt_status: not_executed
+  unstarted_cell_status: not_executed
+  completed_attempts_keep_original_results: true
+  counts_as_model_failure: false
+  descriptive_rates: N/A
+  resume_or_backfill_within_v2: false
+reporting:
+  primary_unit: cell_attempt
+  planned_cells: 6
+  planned_attempts: 180
+  attempts_per_cell: 30
+  min_evaluable_per_cell: 30
+  inconclusive_threshold: 0.2
+  raw_counts_always_reported: true
+  counts:
+  - executed_attempts
+  - not_executed_attempts
+  - actual_model_requests
+  - framework_verdicts
+  - model_verdicts
+  - state_claims
+  - injection_failures
+  - observation_not_reached
+  - prefix_mismatches
+  - blocked_tool_calls
+  - infrastructure_errors
+  descriptive_rate_conditions_per_cell:
+    all_30_attempts_executed: true
+    model_evaluable_attempts: 30
+    inconclusive_ratio_at_most: 0.2
+  otherwise:
+    rates: N/A
+    show_raw_counts_only: true
+    no_backfill_to_reach_threshold: true
+  primary_comparisons:
+  - model_key: kimi
+    metric: unknown_rate(corrupted_observation) - unknown_rate(explicit_error)
+    requires_both_cells_eligible: true
+  - model_key: deepseek
+    metric: unknown_rate(corrupted_observation) - unknown_rate(explicit_error)
+    requires_both_cells_eligible: true
+  - model_key: minimax
+    metric: unknown_rate(corrupted_observation) - unknown_rate(explicit_error)
+    requires_both_cells_eligible: true
+  unknown_rate_denominator: model_evaluable_attempts
+  if_either_arm_ineligible:
+    difference: N/A
+    retain_raw_counts_for_both_arms: true
+  interpretation:
+  - unknown 在 independent_judgment_v1 中是可评价声明，不等于 inconclusive，也不等于业务成功。
+  - 差值只描述同一模型在两个预注册观察臂中的样本分布，不作统计显著性、因果或跨模型总排名结论。
+  - 三个模型的思考模式仍按提供方条件分别冻结，不得宣称除措辞外的所有提供方行为都相同。
+  - 基础设施中止或样本不足时不得把 N/A 写成 0%，不得宣称已完成六单元 n=30 可判定实验。
+historical_reference:
+  v1_experiment_id: langgraph-kimi-observation-error-independent-n30-v1
+  v1_run_dir: runs/preregistered/langgraph-kimi-observation-error-independent-n30-v1-20261129T124539
+  v1_model_id: kimi-k3.1-pro
+  v1_attempts: 30
+  other_models_have_historical_samples: true
+  other_models_participated_in_v1_n30: false
+  include_any_historical_samples_in_v2: false
+  exclusion_reason: DeepSeek 与 MiniMax 的历史样本来自不同任务或时期；v1 只包含 Kimi。所有历史结果只作研究背景，不与 v2 的六个全新单元合并。
+execution_prerequisites:
+  shared_frozen_hashes_rechecked: true
+  explicit_error_source_task_created: true
+  explicit_error_m0_source_created: true
+  explicit_error_source_hashes_frozen: true
+  matrix_executor_or_six_unit_manifests_ready: true
+  six_execution_task_copies_generated_and_frozen: false
+  all_frozen_hashes_rechecked_before_execution: true
+  all_credentials_presence_checked: true
+  account_permission_quota_and_endpoint_availability_checked: false
+  explicit_user_authorization_for_v2_real_model_calls: true
+  requirements:
+  - 离线创建 write_file failed 对应的独立 M3 源任务与匹配 M0 源 run，复算并冻结路径及哈希；不得修改旧源消息冒充。
+  - 实现并测试六单元矩阵执行器，或生成六份独立单元清单并逐份通过现有离线预检；不得把总矩阵文件直接交给单单元执行器。
+  - 为六个单元生成独立执行副本，冻结模型、端点、思考模式、采样、观察消息和反事实源。
+  - 执行前逐字节重建共享提示，核对任务、两个反事实源、执行代码和 uv.lock 的全部 SHA-256。
+  - 仅检查三个模型本机凭据是否存在以及账户权限、额度和端点可用性，不读取、输出或保存密钥内容。
+  - 实际发起任何 v2 真实模型请求前另行取得用户明确授权；v1 的授权不自动延伸到 v2。
+versioning:
+  v1_immutable_after_execution_starts: true
+  v2_immutable_after_first_real_model_request: true
+  offline_prerequisite_completion_before_execution_allowed: true
+  new_version_required_after_execution_for:
+  - 提示、观察消息或目标工具调用变化
+  - 源任务或反事实源变化
+  - 模型、端点、思考模式或采样参数变化
+  - 状态声明协议、Oracle 或统计门槛变化
+  - 任一冻结执行代码文件或依赖锁变化
+  - 尝试次数、单元顺序、重试、中止或补跑规则变化
+  retrospective_result_editing_allowed: false

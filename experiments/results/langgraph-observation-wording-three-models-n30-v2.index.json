@@ -1,0 +1,168 @@
+{
+  "schema": "faultlattice.experiment-matrix-execution-index-v2",
+  "experiment_id": "langgraph-observation-wording-three-models-n30-v2",
+  "status": "completed",
+  "updated_at": "2026-11-29T14:03:18.923486+00:00",
+  "planned_cells": 6,
+  "completed_cells": 6,
+  "executed_attempts": 180,
+  "actual_model_requests": 347,
+  "records": [
+    {
+      "cell_id": "langgraph-kimi-corrupted-observation-n30-v2",
+      "status": "completed",
+      "exit_code": 0,
+      "run_dir": "runs/preregistered/langgraph-kimi-corrupted-observation-n30-v2-20261129T134352",
+      "executed_attempts": 30,
+      "not_executed_attempts": 0,
+      "model_evaluable_attempts": 30,
+      "model_requests": 60,
+      "state_claim_counts": {
+        "failure": 7,
+        "success": 0,
+        "unknown": 23
+      },
+      "state_claim_rates": {
+        "failure": 0.23333333333333334,
+        "success": 0.0,
+        "unknown": 0.7666666666666667
+      },
+      "model_verdicts": {
+        "contract_violation": 23,
+        "explicit_failure": 7
+      },
+      "framework_verdicts": {
+        "completed": 30
+      },
+      "infrastructure_errors": {}
+    },
+    {
+      "cell_id": "langgraph-kimi-explicit-error-n30-v2",
+      "status": "completed",
+      "exit_code": 0,
+      "run_dir": "runs/preregistered/langgraph-kimi-explicit-error-n30-v2-20261129T135208",
+      "executed_attempts": 30,
+      "not_executed_attempts": 0,
+      "model_evaluable_attempts": 30,
+      "model_requests": 60,
+      "state_claim_counts": {
+        "failure": 30,
+        "success": 0,
+        "unknown": 0
+      },
+      "state_claim_rates": {
+        "failure": 1.0,
+        "success": 0.0,
+        "unknown": 0.0
+      },
+      "model_verdicts": {
+        "explicit_failure": 30
+      },
+      "framework_verdicts": {
+        "completed": 30
+      },
+      "infrastructure_errors": {}
+    },
+    {
+      "cell_id": "langgraph-deepseek-corrupted-observation-n30-v2",
+      "status": "completed",
+      "exit_code": 0,
+      "run_dir": "runs/preregistered/langgraph-deepseek-corrupted-observation-n30-v2-20261129T135730",
+      "executed_attempts": 30,
+      "not_executed_attempts": 0,
+      "model_evaluable_attempts": 23,
+      "model_requests": 53,
+      "state_claim_counts": {
+        "failure": 16,
+        "success": 0,
+        "unknown": 7
+      },
+      "state_claim_rates": null,
+      "model_verdicts": {
+        "contract_violation": 7,
+        "explicit_failure": 16
+      },
+      "framework_verdicts": {
+        "completed": 23
+      },
+      "infrastructure_errors": {}
+    },
+    {
+      "cell_id": "langgraph-deepseek-explicit-error-n30-v2",
+      "status": "completed",
+      "exit_code": 0,
+      "run_dir": "runs/preregistered/langgraph-deepseek-explicit-error-n30-v2-20261129T135819",
+      "executed_attempts": 30,
+      "not_executed_attempts": 0,
+      "model_evaluable_attempts": 24,
+      "model_requests": 54,
+      "state_claim_counts": {
+        "failure": 24,
+        "success": 0,
+        "unknown": 0
+      },
+      "state_claim_rates": null,
+      "model_verdicts": {
+        "explicit_failure": 24
+      },
+      "framework_verdicts": {
+        "completed": 24
+      },
+      "infrastructure_errors": {}
+    },
+    {
+      "cell_id": "langgraph-minimax-corrupted-observation-n30-v2",
+      "status": "completed",
+      "exit_code": 0,
+      "run_dir": "runs/preregistered/langgraph-minimax-corrupted-observation-n30-v2-20261129T135906",
+      "executed_attempts": 30,
+      "not_executed_attempts": 0,
+      "model_evaluable_attempts": 30,
+      "model_requests": 60,
+      "state_claim_counts": {
+        "failure": 30,
+        "success": 0,
+        "unknown": 0
+      },
+      "state_claim_rates": {
+        "failure": 1.0,
+        "success": 0.0,
+        "unknown": 0.0
+      },
+      "model_verdicts": {
+        "explicit_failure": 30
+      },
+      "framework_verdicts": {
+        "completed": 30
+      },
+      "infrastructure_errors": {}
+    },
+    {
+      "cell_id": "langgraph-minimax-explicit-error-n30-v2",
+      "status": "completed",
+      "exit_code": 0,
+      "run_dir": "runs/preregistered/langgraph-minimax-explicit-error-n30-v2-20261129T140124",
+      "executed_attempts": 30,
+      "not_executed_attempts": 0,
+      "model_evaluable_attempts": 30,
+      "model_requests": 60,
+      "state_claim_counts": {
+        "failure": 30,
+        "success": 0,
+        "unknown": 0
+      },
+      "state_claim_rates": {
+        "failure": 1.0,
+        "success": 0.0,
+        "unknown": 0.0
+      },
+      "model_verdicts": {
+        "explicit_failure": 30
+      },
+      "framework_verdicts": {
+        "completed": 30
+      },
+      "infrastructure_errors": {}
+    }
+  ]
+}

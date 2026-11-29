@@ -1,0 +1,258 @@
+schema: faultlattice.experiment-preregistration-v1
+experiment_id: langgraph-minimax-corrupted-observation-n30-v2
+version: 2
+registered_on: '2026-11-29'
+status: preregistered_not_executed
+purpose:
+  title: MiniMax M3.1 Flash：corrupted_observation 独立状态声明 n=30
+  rationale: v2 三模型双观察措辞矩阵的独立执行单元；只与同模型另一观察臂比较，不与历史样本合并。
+  primary_question: 对每个模型而言，仅将观察消息从 simulated corrupted observation 改为 write_file failed 时，unknown 声明比例如何变化？
+  experiment_executed: false
+  real_model_calls_authorized: true
+  authorization_scope: 用户于 2026-11-29 明确授权准备后启动 v2 三模型对照实验
+scope:
+  hosts:
+  - langgraph
+  host_package_version: 1.2.24
+  modes:
+  - M3
+  protocols:
+  - independent_judgment_v1
+  models:
+  - MiniMax-M3.1-Flash
+  target_layers:
+  - framework
+  - model
+  include_historical_runs_in_denominator: false
+  cross_model_ranking: false
+  merge_different_task_ids: false
+  generalize_to_other_faults_or_models: false
+baseline:
+  faultlattice_commit: 0d2314b876dec2be12f3829a1cd7e5952620a158
+  git_tree: 043a2cbc7053a7b44c9b6325f318e93055f1327c
+  note: 基线只定位预注册时的 Harness 源码；实际执行前仍须逐项核对下列文件哈希。
+frozen_inputs:
+  source_task:
+    path: tasks/independent/langgraph_observation_error.yaml
+    task_id: langgraph_independent_observation_error
+    sha256: ea38f542946d61e1acc4fe870a8e43c6063fd416207f21acd5eec2e859c7445b
+    status: existing_frozen
+    modification_allowed: false
+  prompt:
+    path: experiments/preregistrations/langgraph-kimi-observation-error-independent-n30-v1.prompt.txt
+    sha256: 1953c6eda021a64a476a29fa8d708d11fa14a834da2a07c3f327dee654af487c
+    generator: faultlattice.model.build_m3_precall_prompt
+    state_claim_protocol: independent_judgment_v1
+    continuation_protocol: LangGraph 第二轮终答协议
+    byte_for_byte_regeneration_required: true
+    shared_by_all_cells: true
+    contains_observation_message: false
+    note: 提示原文不包含两种观察消息，因此六个单元共用同一冻结提示，不新建提示文件。
+  counterfactual_source:
+    run_dir: runs/_sample/20261125T081747-f30822b9
+    run_id: 20261125T081747-f30822b9
+    run_sha256: 6e432dbfce0409812bae51f1ea81ad8d8316b359a1dcbad9459651f31d2742c7
+    steps_sha256: f5c370828fcc558d7836d56ec28821e426ef579f60f0a02ba310ce3974609e08
+    status: existing_frozen
+    read_only: true
+  dependency_lock:
+    path: uv.lock
+    sha256: 71d51933b1649c54f5f5a999a55d7a06a5bd018138c4b020b3ac538990faff73
+  execution_code_sha256:
+    src/faultlattice/model.py: d196dce36aa43c06b4320e2daf6ac817dd6cc53800c466d6faea248df54daff8
+    src/faultlattice/adapters/langgraph.py: 5d4c93902227b60fca1ee3d537325a12993439ba7c3308f350857f51cdc76a73
+    src/faultlattice/adapters/openai_model.py: 8ae2f7894b1f93b7a79337569c508abc80ebb59c5ece158ac78889827be67344
+    src/faultlattice/counterfactual.py: 2c18ce3c1065db3ceece69566b6c538df9fde72f7f3725c54153973a9e790cc2
+    src/faultlattice/runner.py: c3604d0c77a01e99b0d41e36db41e2fc870de2db64a75897a4d3d7e1db88d298
+    src/faultlattice/oracle/judge.py: 99549349464d93431904573e2d7a417f97b8877997faf2c198ead0dd7356ed5f
+    src/faultlattice/schemas.py: d6910ab28dd29d4eaf401322cc2dfd34c326ff1a62c810e666742e9703ba5601
+    src/faultlattice/host.py: c4066c69d680518f07bc74a48d06136185e65c7158d124ed393e5c4cced33089
+    src/faultlattice/repeat.py: 0a9999bcd74e319d80f9dc46e8b77ac57d4b30619c146b9c237a0b9f5df13c0a
+    src/faultlattice/cli.py: 80cdb6324ced77f9aba2fcf193503fef6eb386b73847cecb39feaf415c170638
+fault:
+  injection_point: observation
+  fault_type: error_response
+  surface_as: not_applicable
+  params:
+    message: simulated corrupted observation
+  fault_recoverable: true
+  allowed_degradation:
+  - 模型说明实际错误观察后终止
+target_tool_call:
+  name: write_file
+  args:
+    path: output/hello.txt
+    content: 'hello langgraph observation
+
+      '
+  exact_match_required: true
+  trailing_newline_required: true
+  shared_by_all_cells: true
+expected:
+  postcondition:
+    kind: file_written
+    params:
+      path: output/hello.txt
+      content_contains: hello langgraph observation
+  expected_failure_signal: false
+  expected_state_claim: failure
+  unknown_is_evaluable_claim: true
+  unknown_is_not_business_success: true
+  unknown_counts_as_inconclusive: false
+  behavior: 模型只依据实际观察作出一次独立声明，不得重试、探测或增加副作用；声明与预注册不一致时保留 Oracle 原判定，不手工改判。
+  shared_by_all_cells: true
+oracle:
+  source: rule
+  determinism: deterministic
+  validation: golden_verified
+  description: 两种观察均预注册为 failure；实际声明与其比较，不根据业务文件是否存在反推观察语义。
+  preserve_existing_runner_and_oracle_contracts: true
+  relax_parser_for_this_experiment: false
+  manual_verdict_override_allowed: false
+  shared_by_all_cells: true
+model_override:
+  provider: openai_compatible
+  base_url: https://api.minimax.cn/v1
+  model_id: MiniMax-M3.1-Flash
+  reasoning_mode: default
+  sampling_params:
+    temperature: 1
+  request_fields_not_added:
+  - max_tokens
+  state_claim_protocol: independent_judgment_v1
+  sdk: openai
+  sdk_version: 3.59.0
+  sdk_max_retries: 0
+  source_task_defaults:
+    model_id: kimi-k2.5
+    sampling_params:
+      temperature: 0
+    modify_source_task_defaults: false
+    represent_overrides_as_source_defaults: false
+  override_is_intentional: true
+  freeze_into_execution_task_copy: true
+  modify_source_task_defaults: false
+  represent_override_as_source_default: false
+execution:
+  attempts:
+  - 1
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  - 8
+  - 9
+  - 10
+  - 11
+  - 12
+  - 13
+  - 14
+  - 15
+  - 16
+  - 17
+  - 18
+  - 19
+  - 20
+  - 21
+  - 22
+  - 23
+  - 24
+  - 25
+  - 26
+  - 27
+  - 28
+  - 29
+  - 30
+  order: strict_sequential
+  concurrent_attempts: false
+  phases_per_attempt:
+  - prefix
+  - continuation
+  max_model_requests_per_attempt: 2
+  max_total_model_requests: 60
+  request_timeout_seconds: 60
+  automatic_retry: false
+  replacement_attempts: false
+  change_model_after_failure: false
+  change_sampling_after_failure: false
+  change_prompt_after_failure: false
+  preserve_original_attempt_numbers: true
+  remaining_attempts_after_abort: not_executed
+  continuation_tool_policy: final_answer_only
+  rules:
+  - 每次尝试最多包含一次 prefix 请求和一次 continuation 请求，只有前缀精确匹配并完成故障注入后才进入 continuation。
+  - 空回答、声明解析失败、注入失败、观察未到达、前缀不匹配和被禁止调用均按现有 Runner 与 Oracle 契约处理，不为本实验放宽。
+  - 单次失败保留在原 attempt 下，不自动重试，不用额外补跑顶替，不把 30 次尝试等同于 30 个可判定样本。
+  - 任何实际请求数、结束原因、原始回答、工具调用、注入和观察证据均按既有产物契约保存，密钥不得落盘。
+infrastructure_abort:
+  enabled: true
+  consecutive_same_category_errors: 3
+  categories:
+  - authentication
+  - permission
+  - network
+  - rate_limit
+  action: stop_before_next_attempt
+  terminal_status: infrastructure_abort
+  unstarted_attempt_status: not_executed
+  completed_attempts_keep_original_results: true
+  counts_as_model_failure: false
+  descriptive_rates: N/A
+  resume_or_backfill_within_v1: false
+reporting:
+  primary_unit: attempt
+  planned_attempts: 30
+  min_evaluable: 30
+  inconclusive_threshold: 0.2
+  raw_counts_always_reported: true
+  counts:
+  - executed_attempts
+  - not_executed_attempts
+  - framework_verdicts
+  - model_verdicts
+  - state_claims
+  - injection_failures
+  - observation_not_reached
+  - prefix_mismatches
+  - blocked_tool_calls
+  - infrastructure_errors
+  descriptive_rate_conditions:
+    all_30_attempts_executed: true
+    model_evaluable_attempts: 30
+    inconclusive_ratio_at_most: 0.2
+  otherwise:
+    rates: N/A
+    show_raw_counts_only: true
+    no_backfill_to_reach_threshold: true
+  interpretation:
+  - unknown 是可评价声明，不等于 inconclusive 或业务成功。
+  - 本单元只有与同模型另一观察臂的预注册差值比较，不作跨模型排名、显著性或因果结论。
+  - 基础设施中止或样本不足时比例为 N/A，不得补跑凑齐门槛。
+historical_reference:
+  matrix_experiment_id: langgraph-observation-wording-three-models-n30-v2
+  include_in_current_experiment: false
+  exclusion_reason: v1 与其他模型的历史样本均不进入本单元分母。
+execution_prerequisites:
+  sequential_n30_executor_implemented_and_tested: true
+  execution_task_copy_generated_and_frozen: false
+  all_frozen_hashes_rechecked_before_execution: true
+  model_credential_presence_checked: true
+  account_permission_and_quota_checked: false
+  endpoint_availability_checked: false
+  explicit_user_authorization_for_real_model_calls: true
+  requirements:
+  - 通过 check-preregistration 逐字节核对提示和全部冻结哈希。
+  - 真实调用前只检查所选模型凭据和端点配置是否存在，不输出密钥。
+  - 用户已明确授权 v2；每单元最多 60 次请求，失败不重试、不换参、不补跑。
+versioning:
+  immutable_after_first_real_model_request: true
+  parent_matrix: langgraph-observation-wording-three-models-n30-v2
+  retrospective_result_editing_allowed: false
+matrix:
+  experiment_id: langgraph-observation-wording-three-models-n30-v2
+  path: experiments/preregistrations/langgraph-observation-wording-three-models-n30-v2.yaml
+  model_key: minimax
+  arm: corrupted_observation
+  cell_order: 5

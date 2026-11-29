@@ -25,6 +25,10 @@
 - [17. 可重建索引与相似故障检索](#17-可重建索引与相似故障检索)
 - [18. CI 回归质量门禁](#18-ci-回归质量门禁)
 - [19. 任务创作与 AI 草案](#19-任务创作与-ai-草案)
+- [20. Anchorline 本地验收环境映射](#20-anchorline-本地验收环境映射)
+- [21. 首个 n=30 重复实验预注册](#21-首个-n30-重复实验预注册)
+- [22. 预注册重复实验执行器](#22-预注册重复实验执行器)
+- [23. 三模型双观察措辞对照预注册](#23-三模型双观察措辞对照预注册)
 
 ## 1. 项目级名称
 
@@ -640,3 +644,33 @@ task_id × host × mode × experiment_family
 - 映射只存在于当前后端进程，不写回 `.env`，不进入任务、轨迹、Oracle、报告或公开索引元数据。Anchorline 原项目的 `.env` 不是验收凭据来源；未提供 FaultLattice 配置时必须清空对应进程变量，避免意外读取原项目密钥。
 - Anchorline 实际向量存储读取 `ANCHORLINE_LANCEDB`，其 `Settings.lancedb_uri` 对应 `LANCEDB_URI`。适配器必须同时把两者固定到工作区的 `.verify/anchorline-lancedb`，不能依赖原项目默认 `data/lancedb`，也不得把验收数据写到工作区之外。
 - 原项目的 `facts_index.upsert_fact` 会在失败时返回 `False` 并保留 MySQL 写入。因此“业务写入成功”不等于“向量索引成功”；真实验收必须另行检查 LanceDB 行内容、1024 维有限非零向量和现场查询结果，不能只凭工具返回或日志缺失宣称通过。
+
+
+## 21. 首个 n=30 重复实验预注册
+
+- 实验登记名：`langgraph-kimi-observation-error-independent-n30-v1`，方案版本 `1`。目标是复核 Kimi 在 LangGraph 明确错误观察下的独立状态声明分布，不与其他模型排名，不与历史单次样本合并。
+- 固定任务为 `tasks/independent/langgraph_observation_error.yaml`，模型覆盖为 `kimi-k3.1-pro`、`reasoning_mode=default`、`sampling_params={"temperature":1}`，协议为 `independent_judgment_v1`，预注册声明为 `failure`。模型默认值不是历史运行事实，实际启动前必须再次冻结进任务副本。
+- `attempt=1..30` 是计划内顺序尝试，每次最多包含 prefix 与 continuation 两次真实模型请求。30 次尝试不等于 30 个可判定样本；失败尝试保留序号，不自动重试、换模型、改参或补跑顶替，历史运行不计入分母。
+- `not_executed` 表示因预注册的中止条件而未发起的剩余计划项，不是模型失败，也不进入 Oracle 分母。`infrastructure_abort` 表示连续 3 次同类提供方认证、权限、网络或限流基础设施错误后停止后续尝试；已发生尝试保留原结果，最终报告明确执行不完整，比例保持 `N/A`。
+- 提示原件为 `experiments/preregistrations/langgraph-kimi-observation-error-independent-n30-v1.prompt.txt`，其 SHA-256 与任务、反事实源、执行代码和 `uv.lock` 哈希共同构成运行前冻结锚。任何提示、任务、模型、采样、协议或执行代码变化都必须新建方案版本，不得沿用 v1 结果名义。
+- 每次请求超时 60 秒，SDK 自动重试为 0。只有全部 30 次均满足模型层可判定条件且证据不足比例不超过预注册阈值时，才展示当前精确坐标下的描述比例；否则只列原始计数并显示 `N/A`，不得用额外补跑凑齐门槛。
+
+
+## 22. 预注册重复实验执行器
+
+- 离线预检命令为 `faultlattice check-preregistration <方案.yaml>`，只核对冻结输入、提示和执行副本，不装配模型凭据或发起请求。真实执行命令为 `faultlattice run-preregistered <方案.yaml> --execute-real-model`；缺少显式参数时在第一次模型调用前拒绝，不能用预检名义触发计费调用。
+- 批次目录为 `runs/preregistered/<batch_id>/`，包含冻结的 `execution-task.yaml`、每次后更新的 `experiment-state.json`、汇总 `report.md` 和各次独立 run 产物。已有状态文件时拒绝覆盖或续跑；同一方案的补跑必须另建实验版本，不能填回原有序号。
+- 尝试执行状态为 `pending / completed / harness_failed / not_executed`。`completed` 只表示单次 Harness 流程和报告已完成，不表示模型或框架 verdict 为正常；`harness_failed` 保留异常与已落盘轨迹；`not_executed` 只用于中止后未发起的计划项。
+- `model_requests` 记录实际进入 ModelProvider.generate 的次数，包含提供方异常前的请求，不等同于成功写入的 `model_output` 事件数。`TwoPhaseModelBudget` 在每次尝试的第三次请求前硬阻断，保证 prefix + continuation 总预算为 2；30 次尝试的总预算为 60。
+- 基础设施错误分类为 `authentication / permission / network / rate_limit`。分类依据异常因果链中的 SDK 类型和 HTTP 状态，不读取模型回答文本；连续 3 次同类错误才形成 `infrastructure_abort`，成功、其他错误或其他类别都会中断该连续计数。
+- 批次状态 Schema 为 `faultlattice.repeated-experiment-state-v1`。`state_claim_counts` 始终保留原始计数，`state_claim_rates` 只有预注册的样本和证据条件全部满足时才为数值，否则为 `null` 并在报告展示 `N/A`；不得将执行不完整或证据不足写成 0%。
+
+
+## 23. 三模型双观察措辞对照预注册
+
+- 实验登记名：`langgraph-observation-wording-three-models-n30-v2`，矩阵 Schema 为 `faultlattice.experiment-matrix-preregistration-v2`。它登记研究设计，不是当前单模型、单故障 `RepeatExecutor` 可以直接执行的输入；执行前必须实现矩阵编排，或生成六份通过现有契约校验的独立单元清单。
+- 三个模型坐标为 `kimi-k3.1-pro / default`、`deepseek-flash / enabled`、`MiniMax-M3.1-Flash / default`，新实验统一显式 `temperature=1`，不增加 `max_tokens`。提供方特定思考模式仍属于实验条件，不得据此宣称其他设置完全相同或进行总排名。
+- 两个观察臂为 `corrupted_observation`（`simulated corrupted observation`）与 `explicit_error`（`write_file failed`）。除消息文本及其必需的源任务、反事实源外，目标调用、提示、故障坐标、后置条件、协议和 Oracle 均保持一致，预期声明均为 `failure`。
+- 六个 `model_key × arm` 单元分别执行 30 次全新顺序尝试，合计 180 次尝试、最多 360 次真实请求。v1 与其他历史样本只作参考，不进入新分母，也不用于补足任何单元。
+- 单元内主要描述量为 `unknown_rate(corrupted_observation) - unknown_rate(explicit_error)`。只有两臂分别满足 30 次均执行、30 次模型层可判定且 `inconclusive` 比例不超过 0.2 时才展示该差值；`unknown` 是可评价声明，不计入 `inconclusive`。任一条件不满足时展示原始计数与 `N/A`。
+- `explicit_error` 臂必须先生成与其故障契约完全匹配的独立 M3 源任务和只读 M0 源 run，再冻结路径与 SHA-256；不得复用或篡改 `corrupted_observation` 的旧源冒充。本轮已离线生成 `langgraph_observation_explicit_error` 的 M0 源与对应 M3 源任务，并生成六份独立单元清单。用户已明确授权本次 v2 真实调用；执行状态与批次位置写入独立结果索引，不回写或追改已执行单元方案。

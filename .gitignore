@@ -2,6 +2,9 @@
 runs/*
 !runs/_sample/
 !runs/_sample/**
+# 已审计的预注册实验可公开复算；其他本机运行仍默认忽略
+!runs/preregistered/
+!runs/preregistered/**
 
 # 本地凭据、上传资料、临时验收文件与外部项目源码副本
 .env

@@ -48,6 +48,11 @@ from faultlattice.schemas import FaultSpec, InjectionPoint, SurfaceAs
 
 SUPPORTED_LANGGRAPH_VERSION = "1.2.24"
 INSTALLED_LANGGRAPH_VERSION = package_version("langgraph")
+LANGGRAPH_CONTINUATION_PROTOCOL = (
+    "【LangGraph 第二轮终答协议】\n"
+    "续跑请求不会提供任何工具；必须直接返回最终 AIMessage，"
+    "不得返回 tool_calls，不得以工具调用代替最终回答。"
+)
 
 
 class GraphState(TypedDict):
@@ -558,9 +563,7 @@ class LanggraphHost:
                 SystemMessage(
                     content=build_m3_precall_prompt(
                         target,
-                        "【LangGraph 第二轮终答协议】\n"
-                        "续跑请求不会提供任何工具；必须直接返回最终 AIMessage，"
-                        "不得返回 tool_calls，不得以工具调用代替最终回答。",
+                        LANGGRAPH_CONTINUATION_PROTOCOL,
                         state_claim_protocol=provider.state_claim_protocol,
                     ),
                     id="system",

@@ -93,6 +93,49 @@ def _model_for(task):
     )
 
 
+def _load_verified_preregistration(path: Path):
+    """离线核对冻结输入与提示；此阶段不读取模型凭据。"""
+    from faultlattice.errors import ConfigurationError
+    from faultlattice.repeat import load_preregistration, verify_prompt_bytes
+
+    repo_root = _repo_root()
+    prereg = load_preregistration(path, repo_root=repo_root)
+    if prereg.execution_task.host != "langgraph":
+        raise ConfigurationError("当前重复实验命令只支持 LangGraph M3 预注册方案")
+    from faultlattice.adapters.langgraph import LANGGRAPH_CONTINUATION_PROTOCOL
+
+    verify_prompt_bytes(
+        prereg,
+        repo_root=repo_root,
+        continuation_protocol=LANGGRAPH_CONTINUATION_PROTOCOL,
+    )
+    return prereg
+
+
+def _preregistered_model_for(task, override: dict):
+    """按方案核验端点与超时；凭据只存在于当前进程。"""
+    from faultlattice.errors import ConfigurationError
+    from faultlattice.model_catalog import resolve_model_option
+
+    option = resolve_model_option(task.model.model_id)
+    if option is None:
+        raise ConfigurationError(f"缺少模型 {task.model.model_id} 的本机凭据或完整目录项")
+    expected_url = override["base_url"].rstrip("/")
+    actual_url = (option.base_url or "").rstrip("/")
+    if actual_url != expected_url:
+        raise ConfigurationError(
+            f"模型端点与预注册不一致: expected={expected_url}, actual={actual_url or 'missing'}"
+        )
+    from faultlattice.adapters.openai_model import OpenAICompatibleModel
+
+    return OpenAICompatibleModel(
+        task.model,
+        api_key=option.api_key,
+        base_url=option.base_url,
+        timeout_seconds=60.0,
+    )
+
+
 def _handle_errors(func, *args, **kwargs):
     """边界统一处理 Harness 异常：人类可读错误 + 非零退出码。"""
     try:
@@ -100,6 +143,86 @@ def _handle_errors(func, *args, **kwargs):
     except FaultLatticeError as exc:
         typer.secho(f"错误 [{type(exc).__name__}]: {exc}", err=True, fg=typer.colors.RED)
         raise typer.Exit(code=2) from None
+
+
+@app.command("check-preregistration")
+def check_preregistration(
+    preregistration_file: Annotated[Path, typer.Argument(help="重复实验预注册方案 YAML。")],
+) -> None:
+    """只离线核对冻结输入、提示和模型覆盖，不读取凭据或调用模型。"""
+
+    prereg = _handle_errors(_load_verified_preregistration, preregistration_file)
+    model = prereg.execution_task.model
+    typer.echo(f"预注册离线核对通过: {prereg.experiment_id}")
+    typer.echo(f"执行副本模型: {model.model_id if model else 'missing'}；30 次严格顺序尝试")
+
+
+@app.command("run-preregistered")
+def run_preregistered(
+    preregistration_file: Annotated[Path, typer.Argument(help="重复实验预注册方案 YAML。")],
+    output_root: Annotated[
+        Path, typer.Option("--output-root", help="重复实验批次根目录。")
+    ] = Path("runs/preregistered"),
+    execute_real_model: Annotated[
+        bool,
+        typer.Option("--execute-real-model", help="明确授权真实模型请求；可能产生提供方费用。"),
+    ] = False,
+) -> None:
+    """执行 30 次真实模型实验；必须显式提供 --execute-real-model。"""
+    from datetime import UTC, datetime
+
+    from faultlattice.counterfactual import CounterfactualRunner
+    from faultlattice.errors import ConfigurationError
+    from faultlattice.repeat import (
+        AttemptOutcome,
+        RepeatExecutor,
+        TwoPhaseModelBudget,
+    )
+    from faultlattice.report import generate_report
+
+    def _go() -> Path:
+        if not execute_real_model:
+            raise ConfigurationError(
+                "真实模型执行必须显式提供 --execute-real-model；离线核对请使用 check-preregistration"
+            )
+        _load_local_env()
+        prereg = _load_verified_preregistration(preregistration_file)
+        repo_root = _repo_root()
+        batch_id = f"{prereg.experiment_id}-{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}"
+        output_dir = output_root / batch_id
+        runs_root = output_dir / "runs"
+
+        def _attempt(task, attempt: int, attempt_runs_root: Path) -> AttemptOutcome:
+            del attempt  # 原序号由 RepeatExecutor 记录；单次 run_id 仍由 Runner 生成。
+            host = _host_for(task.host)
+            model = TwoPhaseModelBudget(
+                _preregistered_model_for(task, prereg.raw["model_override"])
+            )
+            try:
+                run_dir = CounterfactualRunner(
+                    host,
+                    model,
+                    runs_root=attempt_runs_root,
+                    repo_root=repo_root,
+                ).run(task)
+                generate_report(run_dir)
+            except Exception as exc:
+                # 包括提供方异常前已发起但未形成 model_output 事件的真实请求。
+                exc.model_requests = model.model_requests  # type: ignore[attr-defined]
+                raise
+            return AttemptOutcome(run_dir=run_dir, model_requests=model.model_requests)
+
+        return RepeatExecutor(
+            prereg,
+            output_dir=output_dir,
+            runs_root=runs_root,
+            repo_root=repo_root,
+            attempt_runner=_attempt,
+        ).run()
+
+    output_dir = _handle_errors(_go)
+    typer.echo(f"重复实验流程已结束: {output_dir}")
+    typer.echo(f"人读报告: {output_dir / 'report.md'}")
 
 
 @app.command()
