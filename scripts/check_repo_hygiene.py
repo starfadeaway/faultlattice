@@ -1,9 +1,9 @@
 """仓库卫生检查：CI 与本地共用。
 
 检查项：
-1. .gitignore 必须包含运行产物与凭据的关键规则（含 runs/_sample 例外）；
+1. .gitignore 必须包含运行产物与凭据的关键规则；
 2. 真实 .env 不得被 git 跟踪；
-3. runs/ 下除 _sample/ 外不应有需要提交的内容（有也只是本地产物，提醒即可）。
+3. runs/ 只允许跟踪公开样例与已审计的预注册实验，其他本机运行保持忽略。
 
 退出码：全部通过 0，任一失败 1。
 """
@@ -20,6 +20,8 @@ REQUIRED_GITIGNORE_RULES = [
     "runs/*",
     "!runs/_sample/",
     "!runs/_sample/**",
+    "!runs/preregistered/",
+    "!runs/preregistered/**",
     ".env",
     ".verify/",
     "reviews/",
@@ -58,7 +60,7 @@ def check_env_not_tracked() -> list[str]:
 
 
 def check_runs_dir() -> list[str]:
-    """runs/ 下被 git 跟踪的内容只能位于 _sample/（本地产物被 gitignore，不算违规）。"""
+    """被跟踪运行只能位于两个显式公开白名单，其他本地产物不算违规。"""
     runs = REPO_ROOT / "runs"
     if not runs.exists():
         return []
@@ -75,10 +77,11 @@ def check_runs_dir() -> list[str]:
     if result.returncode != 0:
         return []
     problems = []
+    public_prefixes = ("runs/_sample/", "runs/preregistered/")
     for line in result.stdout.splitlines():
         rel = line.strip()
-        if rel and not rel.startswith("runs/_sample/"):
-            problems.append(f"runs/ 下被跟踪的非 _sample 内容: {rel}（应只提交公开样例）")
+        if rel and not rel.startswith(public_prefixes):
+            problems.append(f"runs/ 下被跟踪的非公开白名单内容: {rel}（仅允许 _sample 与 preregistered）")
     return problems
 
 
