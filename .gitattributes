@@ -5,3 +5,6 @@
 # 已执行预注册方案的 SHA-256 覆盖原始字节；禁止换行规范化改变冻结锚点。
 experiments/preregistrations/*.yaml -text -eol whitespace=cr-at-eol
 experiments/preregistrations/v2-units/*.yaml -text -eol whitespace=cr-at-eol
+# v1 历史反事实源的冻结哈希同样覆盖原始 CRLF 字节，作为 LF 通用规则的显式例外。
+runs/_sample/20261125T081747-f30822b9/run.json -text -eol whitespace=cr-at-eol
+runs/_sample/20261125T081747-f30822b9/steps.jsonl -text -eol whitespace=cr-at-eol
