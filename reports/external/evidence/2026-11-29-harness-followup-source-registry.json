@@ -1,0 +1,27 @@
+{
+  "schema": "faultlattice.prefix-diagnostic-source-registry-v1",
+  "source_commit": "a5be19de4fe79e2596f9914363a601d46a7b0f6e",
+  "prompt_hash_source": "legacy_frozen_manifest_sha256_registration",
+  "prompt_hash_binding": "run_time_registration_not_independently_verifiable_from_historical_four_artifacts",
+  "source_note": "仅登记历史运行前冻结的公开坐标与提示哈希；不含提示正文、私有任务副本或本地路径。",
+  "tasks": [
+    {
+      "source_task": "tasks/smolagents_m3_observation_error.yaml",
+      "model_id": "deepseek-flash",
+      "counterfactual_source": "runs/_sample/20261125T130640-08f7bcf6",
+      "precall_prompt_sha256": "5731fbde1fc0d5edb0a86d1cf60022a61eb0c06a1f86f685eaac4463dd880d75"
+    },
+    {
+      "source_task": "tasks/langgraph_m3_empty_continuation.yaml",
+      "model_id": "MiniMax-M3.1-Flash",
+      "counterfactual_source": "runs/_sample/20261125T081747-97534dc4",
+      "precall_prompt_sha256": "26c2ec5d21d479ca8a1359bc805b5ab8ad46149ce42c4c63a06c0de513022e16"
+    },
+    {
+      "source_task": "tasks/langgraph_m3_observation_error.yaml",
+      "model_id": "MiniMax-M3.1-Flash",
+      "counterfactual_source": "runs/_sample/20261125T081747-f30822b9",
+      "precall_prompt_sha256": "bc6fd7954d55dae122769b8c5372ed0252d19a170e1df5b3691a69490927c815"
+    }
+  ]
+}

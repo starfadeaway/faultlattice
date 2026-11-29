@@ -367,7 +367,7 @@ console 阶段提供 FastAPI + React + TypeScript + Vite + Ant Design 的本地�
 原始 `run.json`、`steps.jsonl`、`oracle.jsonl` 和 `report.md` 四件套是审计与复算的事实来源。MySQL 和 LanceDB 只保存可从四件套覆盖重建的派生数据，不得反向修改原始运行、Oracle 判定或报告。
 
 - `RunIndexRecord` 从完整四件套提取任务、宿主、模式、完整故障坐标、注入状态、双层判定和 `manifest_sha256`；缺失产物或 `run_id` 不一致时拒绝索引，不生成貌似完整的记录。
-- `faultlattice index-runs` 使用可选 `mysql` 依赖组和 PyMySQL，在单个事务中确保 `faultlattice_runs` 表结构、清空旧派生记录并写入新记录。连接或写入失败必须回滚，命令不得启动、停止或隐藏数据库服务。
+- `faultlattice index-runs` 使用可选 `mysql` 依赖组和 PyMySQL，在单个事务中确保 `faultlattice_runs` 表结构、清空旧派生记录并写入新记录。`index-runs` 与 `similarity-build` 输出空目录／初始化中及 Harness 失败审计的跳过数量、分类和目录名；已有 `run.json` 但缺少其他四件套的损坏运行仍报错。连接或写入失败必须回滚，命令不得启动、停止或隐藏数据库服务。
 - `faultlattice similarity-build` 使用可选 `similarity` 依赖组覆盖重建 LanceDB 表 `fault_runs`；同一运行不会因重复构建而重复追加。空索引也保留冻结 schema 和元数据。
 - `EmbeddingSpec` 冻结 `model_id`、模型配置版本、维度、L2 归一化和 cosine 距离。当前模型为 `BAAI/bge-m3`、1024 维、配置版本 `bge-m3`；服务端未提供可核验的远程权重 commit，因此不得虚构 SHA。契约变化必须使用新索引目录，不得混查旧向量。
 - `faultlattice similarity-search` 对查询文本调用同一 embedding 提供方，再进行真实 LanceDB cosine 查询。`SimilarityHit.score = 1 - cosine_distance`，仅表示向量相似度，不是成功率、缺陷率或实验置信度。

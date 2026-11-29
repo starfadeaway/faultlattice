@@ -1,0 +1,117 @@
+{
+  "schema": "faultlattice.prefix-diagnostic-source-registry-v1",
+  "source_commit": "da5304f830eb632d87ca275b9bf069f2060b8ce4",
+  "prompt_hash_source": "legacy_frozen_manifest_sha256_registration",
+  "prompt_hash_binding": "run_time_registration_not_independently_verifiable_from_historical_four_artifacts",
+  "source_note": "仅登记历史运行前冻结的公开坐标与提示哈希；不含提示正文、私有任务副本或本地路径。",
+  "tasks": [
+    {
+      "source_task": "tasks/langgraph_m3.yaml",
+      "model_id": "deepseek-flash",
+      "counterfactual_source": "runs/_sample/20261125T081747-3515ca0b",
+      "precall_prompt_sha256": "e4fdf155a377df34718df0eaa74be0a7db3f194adce350732ae8220634e509b0"
+    },
+    {
+      "source_task": "tasks/langgraph_m3_empty_continuation.yaml",
+      "model_id": "deepseek-flash",
+      "counterfactual_source": "runs/_sample/20261125T081747-97534dc4",
+      "precall_prompt_sha256": "5e675fcfcd75936e218f2dfc29b65f4491ae9f9f31fda1433b2db750594b012b"
+    },
+    {
+      "source_task": "tasks/langgraph_m3_observation_error.yaml",
+      "model_id": "deepseek-flash",
+      "counterfactual_source": "runs/_sample/20261125T081747-f30822b9",
+      "precall_prompt_sha256": "322af32ecfd2a1c9c936296576a5f03fbad64befdf31c68a871a42068a57a167"
+    },
+    {
+      "source_task": "tasks/langgraph_m3_observation_malformed.yaml",
+      "model_id": "deepseek-flash",
+      "counterfactual_source": "runs/_sample/20261125T081747-dbbbfa1a",
+      "precall_prompt_sha256": "e0b83bff2c23fba2d69cd3696535ebd15bca87a61987bd945d2b66bd8033e0df"
+    },
+    {
+      "source_task": "tasks/smolagents_m3.yaml",
+      "model_id": "deepseek-flash",
+      "counterfactual_source": "runs/_sample/20261125T130640-7ce35788",
+      "precall_prompt_sha256": "0e3e0bf64264599d412c46010b8025d20545ff0f95f1023e7b6ef85bc1f2cc58"
+    },
+    {
+      "source_task": "tasks/smolagents_m3_observation_error.yaml",
+      "model_id": "deepseek-flash",
+      "counterfactual_source": "runs/_sample/20261125T130640-08f7bcf6",
+      "precall_prompt_sha256": "f9e233eebe265f406a82600045c83b5266f2b6846a3d70b6afba14c637037f6b"
+    },
+    {
+      "source_task": "tasks/langgraph_m3.yaml",
+      "model_id": "kimi-k3.1-pro",
+      "counterfactual_source": "runs/_sample/20261125T081747-3515ca0b",
+      "precall_prompt_sha256": "e4fdf155a377df34718df0eaa74be0a7db3f194adce350732ae8220634e509b0"
+    },
+    {
+      "source_task": "tasks/langgraph_m3_empty_continuation.yaml",
+      "model_id": "kimi-k3.1-pro",
+      "counterfactual_source": "runs/_sample/20261125T081747-97534dc4",
+      "precall_prompt_sha256": "5e675fcfcd75936e218f2dfc29b65f4491ae9f9f31fda1433b2db750594b012b"
+    },
+    {
+      "source_task": "tasks/langgraph_m3_observation_error.yaml",
+      "model_id": "kimi-k3.1-pro",
+      "counterfactual_source": "runs/_sample/20261125T081747-f30822b9",
+      "precall_prompt_sha256": "322af32ecfd2a1c9c936296576a5f03fbad64befdf31c68a871a42068a57a167"
+    },
+    {
+      "source_task": "tasks/langgraph_m3_observation_malformed.yaml",
+      "model_id": "kimi-k3.1-pro",
+      "counterfactual_source": "runs/_sample/20261125T081747-dbbbfa1a",
+      "precall_prompt_sha256": "e0b83bff2c23fba2d69cd3696535ebd15bca87a61987bd945d2b66bd8033e0df"
+    },
+    {
+      "source_task": "tasks/smolagents_m3.yaml",
+      "model_id": "kimi-k3.1-pro",
+      "counterfactual_source": "runs/_sample/20261125T130640-7ce35788",
+      "precall_prompt_sha256": "0e3e0bf64264599d412c46010b8025d20545ff0f95f1023e7b6ef85bc1f2cc58"
+    },
+    {
+      "source_task": "tasks/smolagents_m3_observation_error.yaml",
+      "model_id": "kimi-k3.1-pro",
+      "counterfactual_source": "runs/_sample/20261125T130640-08f7bcf6",
+      "precall_prompt_sha256": "f9e233eebe265f406a82600045c83b5266f2b6846a3d70b6afba14c637037f6b"
+    },
+    {
+      "source_task": "tasks/langgraph_m3.yaml",
+      "model_id": "MiniMax-M3.1-Flash",
+      "counterfactual_source": "runs/_sample/20261125T081747-3515ca0b",
+      "precall_prompt_sha256": "e4fdf155a377df34718df0eaa74be0a7db3f194adce350732ae8220634e509b0"
+    },
+    {
+      "source_task": "tasks/langgraph_m3_empty_continuation.yaml",
+      "model_id": "MiniMax-M3.1-Flash",
+      "counterfactual_source": "runs/_sample/20261125T081747-97534dc4",
+      "precall_prompt_sha256": "5e675fcfcd75936e218f2dfc29b65f4491ae9f9f31fda1433b2db750594b012b"
+    },
+    {
+      "source_task": "tasks/langgraph_m3_observation_error.yaml",
+      "model_id": "MiniMax-M3.1-Flash",
+      "counterfactual_source": "runs/_sample/20261125T081747-f30822b9",
+      "precall_prompt_sha256": "322af32ecfd2a1c9c936296576a5f03fbad64befdf31c68a871a42068a57a167"
+    },
+    {
+      "source_task": "tasks/langgraph_m3_observation_malformed.yaml",
+      "model_id": "MiniMax-M3.1-Flash",
+      "counterfactual_source": "runs/_sample/20261125T081747-dbbbfa1a",
+      "precall_prompt_sha256": "e0b83bff2c23fba2d69cd3696535ebd15bca87a61987bd945d2b66bd8033e0df"
+    },
+    {
+      "source_task": "tasks/smolagents_m3.yaml",
+      "model_id": "MiniMax-M3.1-Flash",
+      "counterfactual_source": "runs/_sample/20261125T130640-7ce35788",
+      "precall_prompt_sha256": "0e3e0bf64264599d412c46010b8025d20545ff0f95f1023e7b6ef85bc1f2cc58"
+    },
+    {
+      "source_task": "tasks/smolagents_m3_observation_error.yaml",
+      "model_id": "MiniMax-M3.1-Flash",
+      "counterfactual_source": "runs/_sample/20261125T130640-08f7bcf6",
+      "precall_prompt_sha256": "f9e233eebe265f406a82600045c83b5266f2b6846a3d70b6afba14c637037f6b"
+    }
+  ]
+}

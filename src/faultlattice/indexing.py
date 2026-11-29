@@ -163,8 +163,21 @@ def load_run_index_record(run_dir: Path) -> RunIndexRecord:
     )
 
 
-def collect_run_records(runs_root: Path) -> list[RunIndexRecord]:
-    """收集普通运行目录；套件状态和公开样例不混入默认索引。"""
+class RunIndexSkip(BaseModel):
+    """一个被明确排除的运行候选目录；辅助目录不属于运行候选。"""
+
+    model_config = ConfigDict(frozen=True)
+
+    run_dir: str
+    reason: str = Field(pattern="^(empty_or_initializing|harness_failed)$")
+
+
+def collect_run_records(
+    runs_root: Path,
+    *,
+    skipped: list[RunIndexSkip] | None = None,
+) -> list[RunIndexRecord]:
+    """收集普通运行目录，并可选输出跳过原因；损坏的完整运行仍然报错。"""
     runs_root = Path(runs_root)
     if not runs_root.exists():
         return []
@@ -176,9 +189,13 @@ def collect_run_records(runs_root: Path) -> list[RunIndexRecord]:
             continue
         if not (path / "run.json").is_file():
             # 空目录和正在初始化的目录不是可索引运行；完整运行缺文件仍在下方报错。
+            if skipped is not None:
+                skipped.append(RunIndexSkip(run_dir=path.name, reason="empty_or_initializing"))
             continue
         if load_manifest(path).execution_status == "harness_failed":
             # 失败审计只有 run.json + steps.jsonl，不能伪装成完整四件套。
+            if skipped is not None:
+                skipped.append(RunIndexSkip(run_dir=path.name, reason="harness_failed"))
             continue
         records.append(load_run_index_record(path))
     return records

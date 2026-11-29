@@ -19,6 +19,7 @@ import typer
 
 from faultlattice import __version__
 from faultlattice.errors import FaultLatticeError
+from faultlattice.indexing import RunIndexSkip
 from faultlattice.schemas import ExecutionMode
 
 app = typer.Typer(
@@ -292,6 +293,17 @@ def _load_local_env() -> None:
     load_env(_repo_root() / ".env")
 
 
+def _echo_index_skips(skipped: list[RunIndexSkip]) -> None:
+    empty = sum(item.reason == "empty_or_initializing" for item in skipped)
+    failed = sum(item.reason == "harness_failed" for item in skipped)
+    typer.echo(
+        f"运行索引跳过：{len(skipped)} 个目录；"
+        f"空目录／初始化中={empty}；Harness 失败审计={failed}"
+    )
+    for item in skipped:
+        typer.echo(f"  - {item.run_dir}：{item.reason}")
+
+
 @app.command("index-runs")
 def index_runs(
     runs_root: Annotated[Path, typer.Option(help="原始运行产物根目录。")] = Path("runs"),
@@ -299,15 +311,18 @@ def index_runs(
     """从完整四件套重建 MySQL 结构索引；不启动或停止数据库服务。"""
     from faultlattice.indexing import collect_run_records
 
+    skipped: list[RunIndexSkip] = []
+
     def _go() -> int:
         _load_local_env()
         from faultlattice.adapters.mysql_index import PyMySQLRunIndex
 
-        records = collect_run_records(runs_root)
+        records = collect_run_records(runs_root, skipped=skipped)
         return PyMySQLRunIndex.from_env().rebuild(records)
 
     count = _handle_errors(_go)
     typer.echo(f"MySQL 结构索引重建完成：{count} 次运行")
+    _echo_index_skips(skipped)
 
 
 @app.command("similarity-build")
@@ -320,18 +335,21 @@ def similarity_build(
     """使用冻结的 embedding 契约重建 LanceDB 相似故障索引。"""
     from faultlattice.indexing import collect_run_records
 
+    skipped: list[RunIndexSkip] = []
+
     def _go() -> int:
         _load_local_env()
         from faultlattice.adapters.lance_similarity import LanceSimilarityStore
         from faultlattice.adapters.openai_embedding import OpenAIEmbeddingProvider
 
         provider = OpenAIEmbeddingProvider.from_env()
-        records = collect_run_records(runs_root)
+        records = collect_run_records(runs_root, skipped=skipped)
         store = LanceSimilarityStore(index_root, provider.spec)
         return store.rebuild(records, provider)
 
     count = _handle_errors(_go)
     typer.echo(f"LanceDB 相似索引重建完成：{count} 次运行；目录：{index_root}")
+    _echo_index_skips(skipped)
 
 
 @app.command("similarity-search")

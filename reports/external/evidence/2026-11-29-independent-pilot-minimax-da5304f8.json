@@ -12,8 +12,13 @@
   "new_model_calls": false,
   "derivation": {
     "script": "scripts/generate_prefix_evidence.py",
+    "source_registry": "reports/external/evidence/2026-11-29-independent-pilot-source-registry.json",
+    "prompt_hash_source": "legacy_frozen_manifest_sha256_registration",
+    "prompt_hash_binding": "run_time_registration_not_independently_verifiable_from_historical_four_artifacts",
     "expected": "counterfactual_source/steps.jsonl 中唯一 write_file",
     "actual": "source_run_id/steps.jsonl 中首次注入前的 write_file",
+    "protocol_eligibility": "smolagents M3 必须有且仅有一个原生 final_answer tool_call；文本、Action、DSML 或 XML 伪终答均排除。",
+    "protocol_exclusions": [],
     "privacy": "只公开工具名、参数、分类、运行坐标和哈希；不复制提示正文、思考字段或终答。"
   },
   "source_artifacts": [
@@ -178,6 +183,8 @@
   ],
   "limitations": [
     "仅提取公开完整四件套；Harness 失败审计不补造 Oracle 或完整样本。",
+    "公开登记表支持干净副本重建；历史提示哈希与实际下发提示的绑定仍是运行期登记信任锚，不能由四件套独立证明。",
+    "协议不合格的历史 smolagents 伪终答只从派生覆盖剔除，不回改原始产物或历史 verdict。",
     "每坐标一次，只展示原始次数，不计算稳定成功率或模型排名。",
     "不同 source_commit、stage_id 或提示哈希不得解释为同一实验条件。"
   ]

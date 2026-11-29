@@ -143,8 +143,14 @@ def test_parameter_diff_api_reads_all_public_diagnostic_requests() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["warnings"] == []
-    assert len(payload["records"]) == 41
+    assert len(payload["records"]) == 40
     assert len(payload["datasets"]) == 6
+    assert Counter(record["difference_type"] for record in payload["records"]) == {
+        "exact_match": 33,
+        "missing_trailing_newline": 4,
+        "literal_backslash_n": 2,
+        "extra_quotes_and_literal_backslash_n": 1,
+    }
 
     original = [
         record for record in payload["records"]
@@ -162,20 +168,31 @@ def test_parameter_diff_api_reads_all_public_diagnostic_requests() -> None:
     assert all(record["source_run_id"] is None for record in original)
 
     added = [record for record in payload["records"] if record["source_run_id"] is not None]
-    assert len(added) == 17
+    assert len(added) == 16
     assert Counter(record["model_id"] for record in added) == {
-        "deepseek-flash": 6,
+        "deepseek-flash": 5,
         "kimi-k3.1-pro": 6,
         "MiniMax-M3.1-Flash": 5,
     }
     assert all(record["difference_type"] == "exact_match" for record in added)
+    assert "20261128T165035-6805dac5" not in {
+        record["source_run_id"] for record in added
+    }
 
     groups = payload["comparison_groups"]
     assert len(groups) == 14
     comparable = [group for group in groups if group["comparable"]]
     assert len(comparable) == 6
-    assert sum(group["records"] for group in comparable) == 15
+    assert sum(group["records"] for group in comparable) == 14
     assert all(group["stage_ids"] == ["independent_judgment_pilot"] for group in comparable)
+    smolagents_tool_result = next(
+        group for group in comparable if group["condition_id"] == "smolagents_m3"
+    )
+    assert smolagents_tool_result["records"] == 2
+    assert {model["model_id"] for model in smolagents_tool_result["models"]} == {
+        "kimi-k3.1-pro",
+        "MiniMax-M3.1-Flash",
+    }
     followup = [
         group for group in groups if "harness_failure_followup" in group["stage_ids"]
     ]

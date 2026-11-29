@@ -51,12 +51,35 @@ def test_collect_skips_auxiliary_and_failed_runs_but_rejects_damaged_complete_ru
     manifest["oracle_sha256"] = None
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
 
-    records = collect_run_records(runs)
+    skipped = []
+    records = collect_run_records(runs, skipped=skipped)
     assert [record.run_id for record in records] == [SAMPLE.name]
+    assert {item.run_dir: item.reason for item in skipped} == {
+        "empty-output": "empty_or_initializing",
+        failed.name: "harness_failed",
+    }
+    assert all(item.run_dir not in {"_sample", "suites", "_index", "_quality"} for item in skipped)
 
     (runs / SAMPLE.name / "report.md").unlink()
     with pytest.raises(ArtifactError, match="report.md"):
         collect_run_records(runs)
+
+
+def test_index_skip_summary_is_visible_in_cli_output(capsys: pytest.CaptureFixture[str]) -> None:
+    from faultlattice.cli import _echo_index_skips
+    from faultlattice.indexing import RunIndexSkip
+
+    _echo_index_skips([
+        RunIndexSkip(run_dir="empty-output", reason="empty_or_initializing"),
+        RunIndexSkip(run_dir="failed-run", reason="harness_failed"),
+    ])
+
+    output = capsys.readouterr().out
+    assert "2 个目录" in output
+    assert "空目录／初始化中=1" in output
+    assert "Harness 失败审计=1" in output
+    assert "empty-output：empty_or_initializing" in output
+    assert "failed-run：harness_failed" in output
 
 
 def test_cli_env_loader_uses_installed_package_not_repository_launcher(

@@ -1,8 +1,8 @@
-"""从公开 M3 四件套生成首轮参数证据；不调用模型、不读取思考字段。
+"""从公开来源登记表和 M3 四件套生成首轮参数证据；不调用模型。
 
 目标参数来自 counterfactual_source 的原始公开轨迹，实际参数来自独立试点或
-后续实验的公开 steps.jsonl。冻结清单只提供运行前登记的提示 SHA-256，不复制
-清单、提示正文或任何私有路径到公开证据。
+后续实验的公开 steps.jsonl。公开登记表只提供运行前登记的提示 SHA-256，不复制
+提示正文、思考字段、私有任务副本或任何私有路径。
 """
 
 from __future__ import annotations
@@ -26,15 +26,16 @@ from console.server.diagnostics import (  # noqa: E402
     _classify,
 )
 
+SOURCE_REGISTRY_SCHEMA = "faultlattice.prefix-diagnostic-source-registry-v1"
 EXPERIMENTS = [
     (
-        Path(".verify/independent_judgment_pilot/frozen_manifest.json"),
+        Path("reports/external/evidence/2026-11-29-independent-pilot-source-registry.json"),
         "independent_judgment_pilot",
         "不泄露预期取值的独立判断试点；每个冻结坐标一次首轮调用。",
         "independent-pilot",
     ),
     (
-        Path(".verify/harness_failure_followup/frozen_manifest.json"),
+        Path("reports/external/evidence/2026-11-29-harness-followup-source-registry.json"),
         "harness_failure_followup",
         "三个 Harness 失败坐标的修复后单次验证；只提取公开完整四件套。",
         "harness-followup",
@@ -46,6 +47,8 @@ MODEL_SLUGS = {
     "MiniMax-M3.1-Flash": "minimax",
 }
 COMPLETE_ARTIFACTS = ("run.json", "steps.jsonl", "oracle.jsonl", "report.md")
+PublicRun = tuple[Path, dict[str, Any], list[dict[str, Any]]]
+GroupKey = tuple[str, str, str, str, str]
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -84,7 +87,7 @@ def _first_write(steps: list[dict[str, Any]], *, before_injection: bool) -> list
     return calls
 
 
-def _public_runs(root: Path) -> list[tuple[Path, dict[str, Any]]]:
+def _public_runs(root: Path) -> list[PublicRun]:
     runs = []
     for run_file in sorted((root / "runs" / "_sample").glob("*/run.json")):
         run_dir = run_file.parent
@@ -92,17 +95,13 @@ def _public_runs(root: Path) -> list[tuple[Path, dict[str, Any]]]:
             continue
         run = _read_json(run_file)
         if run.get("execution_status") == "completed" and run.get("model_invoked") is True:
-            runs.append((run_dir, run))
+            runs.append((run_dir, run, _steps(run_dir / "steps.jsonl")))
     return runs
 
 
-def _match_run(
-    runs: list[tuple[Path, dict[str, Any]]],
-    task: dict[str, Any],
-    source_commit: str,
-) -> tuple[Path, dict[str, Any]] | None:
+def _match_run(runs: list[PublicRun], task: dict[str, Any], source_commit: str) -> PublicRun | None:
     matches = []
-    for run_dir, run in runs:
+    for run_dir, run, steps in runs:
         task_data = run.get("task", {})
         model = task_data.get("model", {})
         versions = run.get("versions", {})
@@ -111,7 +110,7 @@ def _match_run(
             and model.get("model_id") == task["model_id"]
             and versions.get("faultlattice_commit") == source_commit
         ):
-            matches.append((run_dir, run))
+            matches.append((run_dir, run, steps))
     if len(matches) > 1:
         raise ValueError(
             f"公开运行匹配数不应超过 1，实际为 {len(matches)}："
@@ -120,22 +119,59 @@ def _match_run(
     return matches[0] if matches else None
 
 
+def _native_final_answer_count(steps: list[dict[str, Any]]) -> int:
+    return sum(
+        event.get("event_type") == "tool_call" and event.get("tool_name") == "final_answer"
+        for event in steps
+    )
+
+
+def _protocol_eligible(run: dict[str, Any], steps: list[dict[str, Any]]) -> bool:
+    task = run.get("task", {})
+    if task.get("host") == "smolagents" and task.get("mode") == "M3":
+        return _native_final_answer_count(steps) == 1
+    return True
+
+
+def _read_source_registry(path: Path) -> dict[str, Any]:
+    registry = _read_json(path)
+    if registry.get("schema") != SOURCE_REGISTRY_SCHEMA:
+        raise ValueError(f"来源登记 Schema 不正确：{path.name}")
+    if not isinstance(registry.get("tasks"), list):
+        raise ValueError(f"来源登记缺少 tasks 数组：{path.name}")
+    return registry
+
+
 def build_documents(root: Path) -> list[tuple[str, dict[str, Any]]]:
-    """返回（输出文件名，证据文档）；缺少私有冻结清单时明确失败。"""
+    """返回（输出文件名，证据文档）；只依赖公开登记表与公开四件套。"""
     root = root.resolve()
     runs = _public_runs(root)
-    grouped: dict[tuple[str, str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
-    conditions: dict[tuple[str, str, str, str, str], dict[str, Any]] = defaultdict(dict)
-    provenance: dict[tuple[str, str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
+    grouped: dict[GroupKey, list[dict[str, Any]]] = defaultdict(list)
+    conditions: dict[GroupKey, dict[str, Any]] = defaultdict(dict)
+    provenance: dict[GroupKey, list[dict[str, Any]]] = defaultdict(list)
+    exclusions: dict[GroupKey, list[dict[str, str]]] = defaultdict(list)
+    registry_metadata: dict[GroupKey, dict[str, Any]] = {}
 
-    for manifest_path, stage_id, design, filename_stage in EXPERIMENTS:
-        manifest = _read_json(root / manifest_path)
-        source_commit = manifest["source_commit"]
-        for task in manifest["tasks"]:
+    for registry_path, stage_id, design, filename_stage in EXPERIMENTS:
+        registry = _read_source_registry(root / registry_path)
+        source_commit = registry["source_commit"]
+        for task in registry["tasks"]:
             matched = _match_run(runs, task, source_commit)
             if matched is None:
-                continue  # 私有 Harness 失败审计没有公开完整四件套，不补造记录。
-            run_dir, run = matched
+                continue  # Harness 失败审计没有公开完整四件套，不补造记录。
+            run_dir, run, steps = matched
+            key = (source_commit, run["versions"]["model_id"], stage_id, design, filename_stage)
+            registry_metadata[key] = {
+                "source_registry": registry_path.as_posix(),
+                "prompt_hash_source": registry["prompt_hash_source"],
+                "prompt_hash_binding": registry["prompt_hash_binding"],
+            }
+            if not _protocol_eligible(run, steps):
+                exclusions[key].append({
+                    "run_id": run["run_id"],
+                    "reason": "native_final_answer_tool_call_required",
+                })
+                continue
             relative_run = run_dir.relative_to(root).as_posix()
             source_dir = root / task["counterfactual_source"]
             source_steps_path = source_dir / "steps.jsonl"
@@ -143,7 +179,7 @@ def build_documents(root: Path) -> list[tuple[str, dict[str, Any]]]:
             if len(expected_calls) != 1:
                 raise ValueError(f"反事实源必须只有唯一 write_file：{task['counterfactual_source']}")
             expected = expected_calls[0]
-            actual_calls = _first_write(_steps(run_dir / "steps.jsonl"), before_injection=True)
+            actual_calls = _first_write(steps, before_injection=True)
             condition_id = Path(task["source_task"]).stem
             classification = _classify(expected, actual_calls, "completed")
             request = RequestEvidence.model_validate({
@@ -158,7 +194,6 @@ def build_documents(root: Path) -> list[tuple[str, dict[str, Any]]]:
                 "prompt_sha256": task["precall_prompt_sha256"],
                 "source_run_id": run["run_id"],
             })
-            key = (source_commit, run["versions"]["model_id"], stage_id, design, filename_stage)
             grouped[key].append(request.model_dump())
             host = run["task"]["host"]
             injection_point = run["task"]["fault"]["injection_point"]
@@ -179,7 +214,7 @@ def build_documents(root: Path) -> list[tuple[str, dict[str, Any]]]:
         source_commit, model_id, stage_id, design, filename_stage = key
         model_slug = MODEL_SLUGS.get(model_id, model_id.lower().replace(".", "-"))
         filename = f"2026-11-29-{filename_stage}-{model_slug}-{source_commit[:8]}.json"
-        model = next(run for _, run in runs if run["versions"]["model_id"] == model_id)
+        model = next(run for _, run, _ in runs if run["versions"]["model_id"] == model_id)
         document = {
             "schema": "faultlattice.prefix-diagnostic-evidence-v1",
             "source_commit": source_commit,
@@ -192,8 +227,14 @@ def build_documents(root: Path) -> list[tuple[str, dict[str, Any]]]:
             "new_model_calls": False,
             "derivation": {
                 "script": "scripts/generate_prefix_evidence.py",
+                **registry_metadata[key],
                 "expected": "counterfactual_source/steps.jsonl 中唯一 write_file",
                 "actual": "source_run_id/steps.jsonl 中首次注入前的 write_file",
+                "protocol_eligibility": (
+                    "smolagents M3 必须有且仅有一个原生 final_answer tool_call；"
+                    "文本、Action、DSML 或 XML 伪终答均排除。"
+                ),
+                "protocol_exclusions": exclusions[key],
                 "privacy": "只公开工具名、参数、分类、运行坐标和哈希；不复制提示正文、思考字段或终答。",
             },
             "source_artifacts": sorted(provenance[key], key=lambda item: item["run_id"]),
@@ -205,6 +246,8 @@ def build_documents(root: Path) -> list[tuple[str, dict[str, Any]]]:
             }],
             "limitations": [
                 "仅提取公开完整四件套；Harness 失败审计不补造 Oracle 或完整样本。",
+                "公开登记表支持干净副本重建；历史提示哈希与实际下发提示的绑定仍是运行期登记信任锚，不能由四件套独立证明。",
+                "协议不合格的历史 smolagents 伪终答只从派生覆盖剔除，不回改原始产物或历史 verdict。",
                 "每坐标一次，只展示原始次数，不计算稳定成功率或模型排名。",
                 "不同 source_commit、stage_id 或提示哈希不得解释为同一实验条件。",
             ],

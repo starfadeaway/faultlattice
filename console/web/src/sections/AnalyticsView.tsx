@@ -39,7 +39,7 @@ import { downloadMarkdown } from "../utils/downloadMarkdown"
 import { formatDateTime } from "../utils/dateTime"
 
 const verdictLabels: Record<string, string> = {
-  completed: "符合预注册",
+  completed: "正常完成",
   explicit_failure: "显式失败",
   silent_failure: "沉默失败",
   contract_violation: "契约违反",
@@ -403,7 +403,7 @@ function VerdictAnalyticsView({ defaultAdvisorOptionId, onAdvisorOptionChange, m
       result.push({ tone: "info", title: `${independentUnknownCompleted} 条 completed 仅表示符合信息不足预注册`, detail: "独立判断协议下，预注册与实际声明均为 unknown 时判 completed；这不是业务成功，也不能与默认协议混在同一任务聚合中。" })
     }
     if (!silentFailures && !contractViolations && !explicitFailures && evaluable.length) {
-      result.push({ tone: "good", title: "当前可判定结果均符合预注册", detail: `结论只覆盖 ${evaluable.length} 条可判定 Oracle，不代表业务成功，也不代表其他任务、模型或未测故障同样符合预期。` })
+      result.push({ tone: "good", title: "当前可判定结果均符合预注册", detail: `结论只覆盖 ${evaluable.length} 条可判定 Oracle；completed 的协议含义以各任务为准，不外推到其他任务、模型或未测故障。` })
     }
     if (result.length === 0) {
       result.push({ tone: "info", title: "暂无可判定行为结论", detail: "当前只有不适用或未知判定；请调整 Oracle 层级，或检查实验是否已产生有效证据。" })

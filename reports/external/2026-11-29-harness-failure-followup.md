@@ -66,7 +66,7 @@ MiniMax 空返回坐标的再次拒绝不是“修复后全部通过”。它证
 
 两个公开完整运行分别生成一条首轮参数证据，均为 `exact_match`；MiniMax 空返回失败审计仍不进入完整样本。证据文件为 `reports/external/evidence/2026-11-29-harness-followup-deepseek-a5be19de.json` 与 `2026-11-29-harness-followup-minimax-a5be19de.json`，包含来源运行和公开轨迹哈希，不含提示正文、思考字段或终答。
 
-后续实验使用新的提示哈希和 `a5be19de4fe79e2596f9914363a601d46a7b0f6e`，在参数视图中保持独立覆盖组，不与独立判断试点合并为同一条件。派生过程没有新增模型调用或修改原始四件套。
+后续实验使用新的提示哈希和 `a5be19de4fe79e2596f9914363a601d46a7b0f6e`，在参数视图中保持独立覆盖组，不与独立判断试点合并为同一条件。派生过程没有新增模型调用或修改原始四件套。公开生成器只读 `reports/external/evidence/2026-11-29-harness-followup-source-registry.json` 与公开四件套；该脱敏登记支持干净公开副本重建，但历史提示哈希与实际下发提示的绑定仍属于运行期登记信任锚，不能由四件套独立证明。
 
 ## 6. 限制
 

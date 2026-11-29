@@ -114,20 +114,22 @@ Kimi 在 LangGraph 错误观察中看到 `error_response` 后声明 `unknown`，
 - 15/15 有效运行的最终回答都只有一个标准 ` ```json ` 声明块，没有 `faultlattice_claim` 兼容标记、多个声明或解析错误。
 - 15/15 均记录 `prefix → continuation` 两个真实模型阶段、`observation_status=reached`、`injection_applied=true`。
 - 15/15 均只有一次目标 `write_file`，18 次调用的 `blocked_tool_calls` 总数为 0；续跑业务工具已被结构性移除。
-- 15 个私有完整运行和 15 个公开副本分别逐个通过 `verify_report`；公开后项目共有 74 个公开单次四件套。
+- 15 个私有完整运行和 15 个公开副本分别逐个通过 `verify_report`；在本次试点初次公开时，项目共有 74 个公开单次四件套。
 - 初次公开前后私有原始 66 个文件 SHA-256 完全一致：15×4 个完整文件加 3×2 个失败审计文件。
 - 没有重新调用模型来“复算”；复算只读取既有原始产物并重建派生报告与指标。
-- 试点执行阶段完整测试为 367 passed；第五轮审查修复后的最终完整测试为 370 passed，Pyright 为 0 errors、0 warnings。59 个既有公开单次四件套与 4 个历史批次保持可复算。
+- 试点执行阶段完整测试为 367 passed；截至第五轮审查提交时为 370 passed，Pyright 为 0 errors、0 warnings。59 个既有公开单次四件套与 4 个历史批次保持可复算。
 
 **审查后展示修复：** 为把独立判断的 `completed` 直接标为“符合信息不足预注册（不代表业务成功）”，对 5 个符合该情形的运行重渲染了公开及私有 `report.md`。`run.json`、`steps.jsonl`、`oracle.jsonl` 的逐文件 SHA-256 在重渲染前后完全一致，声明、预期、verdict、运行 ID 和初次公开时的哈希审计记录均未改写；前后哈希与复算结果保存在本地 `.verify/independent_judgment_pilot/post_review_rerender.json`。
 
 ## 8. 首轮参数派生证据
 
-本轮新增参数视图只读取既有公开四件套，没有再次调用模型，也没有修改 `run.json`、`steps.jsonl`、`oracle.jsonl` 或 verdict。`scripts/generate_prefix_evidence.py` 从每个运行的 `counterfactual_source/steps.jsonl` 读取唯一目标 `write_file`，再从实际运行首次注入前的轨迹读取实际调用；不会用 `content_contains` 或实际结果反推精确目标。
+本轮新增参数视图只读取公开来源登记表和既有公开四件套，没有再次调用模型，也没有修改 `run.json`、`steps.jsonl`、`oracle.jsonl` 或 verdict。`scripts/generate_prefix_evidence.py` 从每个运行的 `counterfactual_source/steps.jsonl` 读取唯一目标 `write_file`，再从实际运行首次注入前的轨迹读取实际调用；不会用 `content_contains` 或实际结果反推精确目标。
 
-- 15 个完整运行生成 15 条记录，名称和完整参数对象均为 `exact_match`。这只说明严格首轮参数一致，不改变模型层声明和 Oracle 结果。
+- 原 15 个完整运行经协议准入后生成 14 条记录，名称和完整参数对象均为 `exact_match`。这只说明严格首轮参数一致，不改变模型层声明和 Oracle 结果。
+- DeepSeek 运行 `20261128T165035-6805dac5` 的续跑只有 `Action:` 包装的 DSML／文本伪工具调用，没有原生 `final_answer` 的 `tool_call` 事件。该运行及其历史 `explicit_failure` verdict 保持原样，但不再进入派生参数覆盖；smolagents 错误工具返回比较组因此只保留 Kimi、MiniMax 两条。
 - 三个 Harness 失败没有公开完整四件套，不补造记录；两次后续完整运行另按新提示和来源提交登记，不并入本试点。
-- 公开证据只含工具名、参数、运行坐标、分类和哈希，不含提示正文、思考字段、终答或私有清单。
+- 公开证据只含工具名、参数、运行坐标、分类和哈希，不含提示正文、思考字段、终答或私有清单。生成器默认只读公开来源登记表与公开四件套，干净公开副本可以重建相同派生视图。
+- 历史提示哈希来自运行前冻结和运行期登记。公开哈希登记消除了对私有清单的重建依赖，但公开四件套不能独立证明实际下发提示与哈希的绑定，这一信任锚不被冒充为可独立复算的事实。
 - 同条件比较必须同时满足 `condition_id + prompt_sha256 + expected_tool_call` 一致；只展示原始次数，不计算统一成功率。
 
 | 条件 | 覆盖模型 | 比较组记录 |
@@ -136,15 +138,15 @@ Kimi 在 LangGraph 错误观察中看到 `error_response` 后声明 `unknown`，
 | LangGraph 空工具返回 | DeepSeek、Kimi | 2 |
 | LangGraph 错误观察 | DeepSeek、Kimi | 2 |
 | LangGraph 畸形观察 | DeepSeek、Kimi、MiniMax | 3 |
-| smolagents 错误工具返回 | DeepSeek、Kimi、MiniMax | 3 |
+| smolagents 错误工具返回 | Kimi、MiniMax | 2 |
 | smolagents 错误观察 | Kimi、MiniMax | 2 |
 
 证据文件为：
-- `reports/external/evidence/2026-11-29-independent-pilot-deepseek-da5304f8.json`
-- `reports/external/evidence/2026-11-29-independent-pilot-kimi-da5304f8.json`
-- `reports/external/evidence/2026-11-29-independent-pilot-minimax-da5304f8.json`
+- `reports/external/evidence/2026-11-29-independent-pilot-deepseek-da5304f8.json`（4 条）
+- `reports/external/evidence/2026-11-29-independent-pilot-kimi-da5304f8.json`（6 条）
+- `reports/external/evidence/2026-11-29-independent-pilot-minimax-da5304f8.json`（4 条）
 
-三个文件均带来源运行、公开轨迹 SHA-256 和生成规则，可由参数差异 API 独立复算。
+三个文件均带来源运行、公开轨迹 SHA-256、公开来源登记、协议排除项和生成规则，可由参数差异 API 独立复算。
 
 ## 9. 限制与后续
 
