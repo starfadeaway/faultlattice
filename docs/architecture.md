@@ -38,7 +38,9 @@ core ← scripts / 公开复算工具
 | `oracle/judge.py` | 确定性框架层与模型层判定树 | 不调用 LLM 代替 Oracle |
 | `trace.py` / `canonical.py` | canonical JSON、哈希、原子写入与四件套 | 不把派生数据库当作原件 |
 | `report.py` / `batch.py` | 从原始产物生成和复算人读报告 | 不用内存结论替代原始证据 |
-| `quality.py` | 同坐标 baseline/current 回归比较 | 不执行新实验或证明统计显著性 |
+| `quality.py` | 同坐标单次 run 四件套 baseline/current 回归比较 | 不执行新实验或证明统计显著性 |
+| `certification.py` | 外部适配器真实 preflight、任务、四件套与复算认证 | 不冒充质量评分、安全沙箱或人工 Oracle 对齐 |
+| `repeat.py` / `repeated_regression.py` | n=30 严格顺序执行与两个状态的只读回归 | 不补跑、不混合坐标、不把 N/A 写成 0 |
 | `prefix_evidence.py` | 公开首轮参数证据 Schema 与确定性分类 | 不导入 console，不执行工具，不生成 Oracle |
 | `model.py` / `counterfactual.py` | M3 模型协议与源轨迹契约 | 不在核心绑定 OpenAI SDK |
 

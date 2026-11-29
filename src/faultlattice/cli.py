@@ -332,6 +332,70 @@ def verify(
     typer.echo(f"复算一致: {run_dir}")
 
 
+@app.command("certify-adapter")
+def certify_adapter(
+    agent_id: Annotated[str, typer.Argument(help="已登记的外部 Agent 标识。")],
+    task_files: Annotated[list[Path], typer.Argument(help="一个或多个项目 tasks/ 内 YAML。")],
+    output_dir: Annotated[
+        Path | None, typer.Option("--output-dir", help="认证报告目录；默认带 UTC 时间戳。")
+    ] = None,
+) -> None:
+    """真实执行适配器认证；通过只表示指定源码与任务的协议闭环。"""
+    from datetime import UTC, datetime
+
+    from faultlattice.certification import certify_external_agent
+
+    output = output_dir or Path("runs/certifications") / (
+        f"{agent_id}-{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}"
+    )
+    result = _handle_errors(
+        certify_external_agent,
+        repo_root=_repo_root(),
+        agent_id=agent_id,
+        task_files=task_files,
+        output_dir=output,
+    )
+    typer.echo(f"认证 JSON: {output / 'certification.json'}")
+    typer.echo(f"认证报告: {output / 'certification.md'}")
+    if not result["passed"]:
+        typer.secho("适配器认证未通过", err=True, fg=typer.colors.RED)
+        raise typer.Exit(code=1)
+    typer.echo("适配器认证通过；不代表 Agent 综合质量、安全沙箱或模型排名")
+
+
+@app.command("check-repeated-regression")
+def check_repeated_regression(
+    baseline_file: Annotated[Path, typer.Argument(help="baseline experiment-state.json。")],
+    current_file: Annotated[Path, typer.Argument(help="current experiment-state.json。")],
+    output_dir: Annotated[
+        Path | None, typer.Option("--output-dir", help="新回归报告目录；不得位于原批次内。")
+    ] = None,
+) -> None:
+    """只读比较两个 30 次重复实验；坐标不同拒绝，回归退出码为 1。"""
+    from datetime import UTC, datetime
+
+    from faultlattice.repeated_regression import compare_repeated_experiments
+
+    output = output_dir or Path("runs/_quality") / (
+        f"repeated-regression-{datetime.now(UTC).strftime('%Y%m%dT%H%M%S')}"
+    )
+    result = _handle_errors(
+        compare_repeated_experiments,
+        baseline_file=baseline_file,
+        current_file=current_file,
+        output_dir=output,
+    )
+    typer.echo(f"回归 JSON: {output / 'regression.json'}")
+    typer.echo(f"回归报告: {output / 'regression.md'}")
+    if not result["passed"]:
+        for item in result["violations"]:
+            typer.secho(
+                f"回归 [{item['code']}]: {item['message']}", err=True, fg=typer.colors.RED
+            )
+        raise typer.Exit(code=1)
+    typer.echo("重复实验回归通过；不调用模型，不代表普遍可靠性或统计显著性")
+
+
 @app.command("run-batch")
 def run_batch(
     task_files: Annotated[list[Path], typer.Argument(help="一个或多个预注册任务 YAML。")],

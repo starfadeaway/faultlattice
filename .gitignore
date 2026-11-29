@@ -10,6 +10,10 @@ runs/*
 .env
 external_agents/uploads/
 external_agents/drafts/
+# 仅公开已审查的离线 Oracle 对齐器；其它本机草案仍默认忽略。
+!external_agents/drafts/
+external_agents/drafts/*
+!external_agents/drafts/lorekeeper_alignment.py
 .verify/
 reviews/
 external_projects/

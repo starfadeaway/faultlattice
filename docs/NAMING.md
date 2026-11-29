@@ -31,6 +31,8 @@
 - [23. 三模型双观察措辞对照预注册](#23-三模型双观察措辞对照预注册)
 - [24. 被测 Agent 同条件比较](#24-被测-agent-同条件比较)
 - [25. 外部 Agent README 智能批注](#25-外部-agent-readme-智能批注)
+- [26. 外部适配器可执行认证](#26-外部适配器可执行认证)
+- [27. 重复实验只读回归比较](#27-重复实验只读回归比较)
 
 ## 1. 项目级名称
 
@@ -701,3 +703,16 @@ task_id × host × mode × experiment_family
 - `readme_annotation` 保存确定性渲染的独立 Markdown 副本；`readme_annotation_filename` 和 `readme_annotation_sha256` 绑定原文件名与原文摘要，`readme_annotation_source` 用于原文视图恢复，`readme_annotation_items` 保存结构化建议，模型与生成时间分别写入 `readme_annotation_model` / `readme_annotation_option_id` / `readme_annotation_generated_at`。
 - 输入必须是用户显式选择的简单 `.md / .markdown` 文件名、非空 UTF-8 文本，最多 100,000 字符。原 README 永不自动覆盖；批注只写入 `runs/suites/<batch_id>/suite.json`，不改写 `run.json`、`steps.jsonl`、`oracle.jsonl` 或运行 `report.md`，不参与 Oracle。
 - 空输出、截断、非 JSON、缺失或重复 quote、重叠区间均拒绝，且不覆盖上一次成功批注。前端经 `rehype-raw + rehype-sanitize` 白名单渲染，只开放 `readme-annotation--focus / warning / issue` 受控类；模型建议先转义，下载文件始终标注为供人工复核的独立副本。
+
+## 26. 外部适配器可执行认证
+
+- `faultlattice certify-adapter <agent_id> <task.yaml...>` 对已登记 `HostAdapter` 执行真实加载、preflight、独立沙箱任务和报告复算。任务只能是项目 `tasks/` 内的 YAML，不得重复；每项必须四件套完整、声明故障实际生效、Oracle 可判定且 `verify_report` 一致。输出 `certification.json` 与 `certification.md`，已有报告拒绝覆盖。
+- 认证 Schema 为 `faultlattice.external-adapter-certification-v1`，绑定 Agent ID、入口类、源码 SHA-256、能力声明、任务路径与 run_id。`passed=true` 只表示所列源码与任务完成协议闭环，不代表 Agent 综合质量、安全沙箱、模型排名或人工确认；`silent_failure` 等可判定缺陷可作为实验结论，但证据不足、注入未生效和 Harness 错误不得获得认证。
+- `lorekeeper-oracle-golden.yaml` 是 12 项适配器级 Oracle 对齐样例，`scripts/check_lorekeeper_oracle_alignment.py` 只复算真实适配器观察与通用判定器。`golden_verified` 不等于 `human_aligned`；维护者未复核前，报告必须保持 `human_confirmation=pending`、`human_aligned=false`。
+
+## 27. 重复实验只读回归比较
+
+- `faultlattice check-repeated-regression <baseline-state.json> <current-state.json>` 只比较两个 `faultlattice.repeated-experiment-state-v1`，输出 `regression.json` 与 `regression.md`。它不调用模型、不补跑、不改写原批次；比较通过只表示当前批次未出现已登记的退化，不代表模型普遍可靠。
+- 两边 `execution_task` 必须逐字段一致，覆盖任务、宿主／模式、反事实源、完整故障、预期声明、Oracle、模型 ID、思考模式、采样和状态声明协议；坐标不同属于配置错误，不得合并或择优比较。baseline 与 current 都应有严格的 30 个计划序号，baseline 必须完整执行，current 非 `completed` 明确不通过。
+- 回归代码包括 `baseline_incomplete`、`current_incomplete`、`new_infrastructure_error`、`new_harness_error`、`new_injection_failure`、`new_observation_not_reached`、`new_prefix_mismatch`、`new_blocked_tool_call`、`evaluable_attempt_lost`、`new_silent_failure` 和 `new_contract_violation`。Harness 与基础设施错误按类型比较，严重 verdict 按框架层／模型层分别比较。
+- 状态声明比例直接沿用原批次：原值为 `null` 时报告显示 `N/A`，不得把执行不完整、样本不足或证据不足写成 0%。回归报告保留两边原始计数、实验 ID、状态文件和预注册／执行副本 SHA-256，便于独立复核。

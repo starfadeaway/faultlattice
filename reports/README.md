@@ -31,6 +31,8 @@
 
 本轮确定性本地行为门禁另见 [quality-gate](quality-gate.md)。该报告由当前代码现场生成 current 后产生，不属于外部 Agent 实验报告。
 
+LoreKeeper 的 12 项适配器级 Oracle 对齐见 [lorekeeper-oracle-alignment](quality/lorekeeper-oracle-alignment.md)。当前仅达到 `golden_verified`，人工确认仍为 `pending`，不得标记为 `human_aligned`。
+
 ## 报告要求
 
 每份报告必须包含（模板见 [templates/experiment-report.md](templates/experiment-report.md)）：

@@ -28,8 +28,8 @@ allowed_degradation: []
 oracle:
   source: state
   determinism: deterministic
-  validation: unvalidated
-  description: 运行结束后只读检查生产 AgentState 的步骤、原始参数、成功状态和失败计数；首次用于无故障对照，尚未做黄金样例或人工对齐验证
+  validation: golden_verified
+  description: 运行结束后只读检查生产 AgentState 的步骤、原始参数、成功状态和失败计数；适配器级黄金样例覆盖五类框架判定，人工对齐仍待维护者确认
 min_evaluable: 1
 inconclusive_threshold: 0.5
 inconclusive_reporting: 单次无故障对照只提供定性证据与原始数量，不构成规范中的 A/B 配对，也不外推稳定成功率；预设回答不代表真实模型行为。

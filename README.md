@@ -51,6 +51,8 @@ uv run python run_all.py
 
 登记与预检会执行模块顶层代码和构造函数，因此只能接入可信源码。路径越界、能力不符或缺少 `injection.original / replacement / applied` 有效证据都会显式失败；故障任务没有真实注入证据时按 Harness 错误关闭，并保留已生成的轨迹，不计为有效故障样本。外部适配器仍需自行把宿主真实行为转换成契约事件，系统不会凭最终回答猜测内部执行过程。“已登记宿主”分别陈列待预检、预检通过与预检失败项；服务重启后登记项不会消失，可在待预检卡片上显式启动检查。只有当前预检通过的宿主才进入任务创作和实验对象选择。
 
+`certify-adapter` 可在真实任务上进一步认证协议闭环，报告绑定源码 SHA-256，不代表综合质量或安全沙箱。LoreKeeper 另有 `quality/lorekeeper-oracle-golden.yaml` 的 12 项适配器级样例及对齐报告；当前只达到 `golden_verified`，人工确认仍为 `pending`，不能标记为 `human_aligned`。
+
 ### 任务创作与 AI 草案
 
 - “按能力生成标准任务包”读取宿主真实预检结果：完整参考宿主生成无故障基线、非法参数、错误返回、空结果和工具异常 5 项；只支持参数注入的宿主只生成基线与非法参数 2 项。重复生成跳过已有文件，不会自动执行。
@@ -155,7 +157,21 @@ faultlattice run-batch tasks/a.yaml tasks/b.yaml
 # 也可只从已有原始产物重建报告
 faultlattice batch-report runs/<run-a> runs/<run-b> --output reports/batch-report.md
 faultlattice batch-verify runs/<run-a> runs/<run-b> --report reports/batch-report.md
+
+# 对已登记的可信适配器做真实协议认证；只在独立输出目录生成新报告。
+faultlattice certify-adapter reference-agent tasks/local_write.yaml \
+  --output-dir runs/_quality/reference-certification
+
+# 重复实验先离线核对；真实调用必须再次显式授权，严格执行 30 次且不补跑。
+faultlattice check-preregistration experiments/preregistrations/<方案.yaml>
+faultlattice run-preregistered experiments/preregistrations/<方案.yaml> --execute-real-model
+
+# 只读比较两个同坐标 experiment-state.json，不调用模型或改写原批次。
+faultlattice check-repeated-regression <baseline-state.json> <current-state.json> \
+  --output-dir runs/_quality/repeated-regression
 ```
+
+适配器认证绑定源码 SHA-256 与任务，要求真实 preflight、故障注入证据、完整四件套、可判定 Oracle 和独立复算；通过不代表 Agent 综合质量或安全沙箱。重复实验回归要求两边任务、模型、采样、协议和故障坐标逐字段一致，拒绝新增 Harness／基础设施错误、样本减少及严重判定退化，比例不足保持 `N/A`。
 
 ## 索引、相似检索与回归门禁
 

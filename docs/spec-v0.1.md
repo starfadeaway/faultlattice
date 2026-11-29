@@ -397,6 +397,18 @@ console 阶段提供 FastAPI + React + TypeScript + Vite + Ant Design 的本地�
 
 门禁报告默认写入已忽略提交的 `runs/_quality/quality-gate.md`，包含完整坐标、baseline/current 数量、违规项和 ` ```json faultlattice-quality-gate ` 机器锚点；研发视图执行检查不得改写受版本控制的报告。它是 CI 的附加回归层，不替代 pytest、Ruff、Pyright、仓库卫生检查或真实外部服务验收。
 
+### 外部适配器可执行认证
+
+`faultlattice certify-adapter` 只对已登记且明确信任的适配器执行项目 `tasks/` 内任务。每项必须完成真实加载与 preflight、独立沙箱执行、声明故障实际生效、四件套完整、可判定 Oracle 和 `verify_report` 一致；失败项保留错误分类，不用其他任务的成功抵消。输出绑定 Agent ID、入口类、源码 SHA-256、能力和 run_id 的 JSON／Markdown，拒绝覆盖。认证通过不是 Agent 质量分、模型排名、安全沙箱证明或人工 Oracle 对齐。
+
+LoreKeeper 的 `quality/lorekeeper-oracle-golden.yaml` 登记 12 个适配器级样例，`scripts/check_lorekeeper_oracle_alignment.py` 复算真实 `observe_postcondition` 与通用判定器。当前自动对齐只支持 `golden_verified`；维护者未复核前保持 `human_confirmation=pending` 和 `human_aligned=false`，不得由测试脚本自行确认人工对齐。
+
+### 重复实验只读回归
+
+`faultlattice check-repeated-regression` 比较两个 `faultlattice.repeated-experiment-state-v1`，不读取模型凭据、不执行新实验、不补跑或改写原批次。两边 `execution_task` 必须逐字段一致，且都有严格的 30 个计划序号；坐标不同以配置错误拒绝。baseline 必须完整执行，current 非 `completed` 明确不通过。
+
+回归拒绝新增分类基础设施／Harness 错误、注入失败、观察未到达、前缀不匹配、被阻断工具调用、模型层可判定样本减少，以及框架层或模型层新增 `silent_failure` / `contract_violation`。输出独立 `regression.json` 和 `regression.md`，保留原始计数与哈希锚点；`state_claim_rates=null` 始终显示 `N/A`，不得写成 0%。回归通过仅表示未发现登记的退化，不替代 pytest、Ruff、Pyright、公开质量门禁或统计显著性检验。
+
 
 ## 16. 与初始开发提示词的有意偏离
 

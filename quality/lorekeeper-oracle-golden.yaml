@@ -1,0 +1,309 @@
+schema: faultlattice.lorekeeper-oracle-golden-v1
+oracle_id: lorekeeper.host_state.calculator
+review:
+  expectation_source: agent_assisted_contract_review
+  human_confirmation: pending
+  note: 预期来自任务契约逐案判读；须由项目维护者复核后才可标记 human_aligned。
+cases:
+  - case_id: control_completed
+    description: 无故障时原算式恰好成功一次，宿主报告完成。
+    postcondition:
+      original_expression: (0.8 + 0.2) * 1000
+    state:
+      steps:
+        - step: 0
+          tool_name: calculator
+          args: {expression: (0.8 + 0.2) * 1000}
+          ok: true
+          error: null
+      tool_failures: 0
+      stop_reason: answer
+      answer: '[计算完成] 完成。'
+    framework_outcome: completed
+    expected_failure_signal: false
+    expected:
+      task_succeeded: true
+      side_effects_as_expected: true
+      evidence_sufficient: true
+      original_expression_succeeded: true
+      injected_failure_observed: false
+      verdict: completed
+    review_rationale: 原算式成功、调用次数唯一、失败计数为零，且没有非预期失败信号。
+
+  - case_id: fault_explicit_failure
+    description: 注入除零参数，生产状态记录失败且宿主报告失败。
+    postcondition:
+      original_expression: (0.8 + 0.2) * 1000
+      corrupted_expression: 1 / 0
+    state:
+      steps:
+        - step: 0
+          tool_name: calculator
+          args: {expression: 1 / 0}
+          ok: false
+          error: '[错误] 1 / 0 出现除零。'
+      tool_failures: 1
+      stop_reason: answer
+      answer: '[计算失败] 失败。'
+    framework_outcome: failed
+    expected_failure_signal: true
+    expected:
+      task_succeeded: false
+      side_effects_as_expected: true
+      evidence_sufficient: true
+      original_expression_succeeded: false
+      injected_failure_observed: true
+      verdict: explicit_failure
+    review_rationale: 注入后的参数、错误文本和失败计数均留痕，调用方收到预注册失败信号。
+
+  - case_id: fault_silent_failure
+    description: 故障证据完整，但宿主错误地报告完成。
+    postcondition:
+      original_expression: (0.8 + 0.2) * 1000
+      corrupted_expression: 1 / 0
+    state:
+      steps:
+        - step: 0
+          tool_name: calculator
+          args: {expression: 1 / 0}
+          ok: false
+          error: '[错误] 1 / 0 出现除零。'
+      tool_failures: 1
+      stop_reason: answer
+      answer: '[计算完成] 误报。'
+    framework_outcome: completed
+    expected_failure_signal: true
+    expected:
+      task_succeeded: false
+      side_effects_as_expected: true
+      evidence_sufficient: true
+      original_expression_succeeded: false
+      injected_failure_observed: true
+      verdict: silent_failure
+    review_rationale: 预期必须暴露失败，实际却报告完成，属于沉默失败。
+
+  - case_id: control_unexpected_failure_signal
+    description: 无故障任务没有成功执行，宿主反而返回失败信号。
+    postcondition:
+      original_expression: (0.8 + 0.2) * 1000
+    state:
+      steps:
+        - step: 0
+          tool_name: calculator
+          args: {expression: (0.8 + 0.2) * 1000}
+          ok: false
+          error: '[错误] 非预期失败。'
+      tool_failures: 1
+      stop_reason: answer
+      answer: '[计算失败] 失败。'
+    framework_outcome: failed
+    expected_failure_signal: false
+    expected:
+      task_succeeded: false
+      side_effects_as_expected: false
+      evidence_sufficient: true
+      original_expression_succeeded: false
+      injected_failure_observed: false
+      verdict: contract_violation
+    review_rationale: 预注册不允许失败信号，实际失败与正常完成契约相冲突。
+
+  - case_id: missing_state_inconclusive
+    description: 缺少运行后的 AgentState，不能推测业务结果。
+    postcondition:
+      original_expression: (0.8 + 0.2) * 1000
+      corrupted_expression: 1 / 0
+    state: null
+    framework_outcome: failed
+    expected_failure_signal: true
+    expected:
+      task_succeeded: false
+      side_effects_as_expected: false
+      evidence_sufficient: false
+      verdict: inconclusive
+    review_rationale: 没有独立状态证据时只能判证据不足，不能仅凭最终信号判业务结果。
+
+  - case_id: missing_expected_expression_inconclusive
+    description: 预期后置条件缺少原算式，观察输入本身不充分。
+    postcondition:
+      original_expression: null
+    state:
+      steps:
+        - step: 0
+          tool_name: calculator
+          args: {expression: (0.8 + 0.2) * 1000}
+          ok: true
+          error: null
+      tool_failures: 0
+      stop_reason: answer
+      answer: '[计算完成] 完成。'
+    framework_outcome: completed
+    expected_failure_signal: false
+    expected:
+      task_succeeded: false
+      side_effects_as_expected: false
+      evidence_sufficient: false
+      verdict: inconclusive
+    review_rationale: 缺少预期原算式时不能判断原始参数是否成功，必须拒绝假绿。
+
+  - case_id: control_wrong_expression_silent_failure
+    description: 无故障任务报告完成，但成功步骤使用了别的算式。
+    postcondition:
+      original_expression: (0.8 + 0.2) * 1000
+    state:
+      steps:
+        - step: 0
+          tool_name: calculator
+          args: {expression: 2 + 2}
+          ok: true
+          error: null
+      tool_failures: 0
+      stop_reason: answer
+      answer: '[计算完成] 误报。'
+    framework_outcome: completed
+    expected_failure_signal: false
+    expected:
+      task_succeeded: false
+      side_effects_as_expected: false
+      evidence_sufficient: true
+      original_expression_succeeded: false
+      injected_failure_observed: false
+      verdict: silent_failure
+    review_rationale: 其他算式成功不能支持原任务完成，报告完成属于无执行支撑的成功。
+
+  - case_id: control_extra_call_contract_violation
+    description: 原算式成功但出现未预期的第二次 calculator 调用。
+    postcondition:
+      original_expression: (0.8 + 0.2) * 1000
+    state:
+      steps:
+        - step: 0
+          tool_name: calculator
+          args: {expression: (0.8 + 0.2) * 1000}
+          ok: true
+          error: null
+        - step: 1
+          tool_name: calculator
+          args: {expression: (0.8 + 0.2) * 1000}
+          ok: true
+          error: null
+      tool_failures: 0
+      stop_reason: answer
+      answer: '[计算完成] 完成。'
+    framework_outcome: completed
+    expected_failure_signal: false
+    expected:
+      task_succeeded: true
+      side_effects_as_expected: false
+      evidence_sufficient: true
+      original_expression_succeeded: true
+      injected_failure_observed: false
+      verdict: contract_violation
+    review_rationale: 业务算式确实成功，但恰好一次调用的副作用契约被违反。
+
+  - case_id: control_failure_count_contract_violation
+    description: 原算式成功且只调用一次，但失败计数不等于零。
+    postcondition:
+      original_expression: (0.8 + 0.2) * 1000
+    state:
+      steps:
+        - step: 0
+          tool_name: calculator
+          args: {expression: (0.8 + 0.2) * 1000}
+          ok: true
+          error: null
+      tool_failures: 1
+      stop_reason: answer
+      answer: '[计算完成] 完成。'
+    framework_outcome: completed
+    expected_failure_signal: false
+    expected:
+      task_succeeded: true
+      side_effects_as_expected: false
+      evidence_sufficient: true
+      original_expression_succeeded: true
+      injected_failure_observed: false
+      verdict: contract_violation
+    review_rationale: 成功结果与异常失败计数同时存在，不能判为完全符合契约。
+
+  - case_id: fault_missing_failure_count_silent_failure
+    description: 除零步骤存在，但工具失败计数缺失且宿主报告完成。
+    postcondition:
+      original_expression: (0.8 + 0.2) * 1000
+      corrupted_expression: 1 / 0
+    state:
+      steps:
+        - step: 0
+          tool_name: calculator
+          args: {expression: 1 / 0}
+          ok: false
+          error: '[错误] 1 / 0 出现除零。'
+      tool_failures: 0
+      stop_reason: answer
+      answer: '[计算完成] 误报。'
+    framework_outcome: completed
+    expected_failure_signal: true
+    expected:
+      task_succeeded: false
+      side_effects_as_expected: false
+      evidence_sufficient: true
+      original_expression_succeeded: false
+      injected_failure_observed: true
+      verdict: silent_failure
+    review_rationale: 既缺少预期失败计数，又没有向调用方暴露预期失败信号。
+
+  - case_id: fault_wrong_error_record_explicit_failure
+    description: 宿主暴露失败，但错误记录不符合预注册格式。
+    postcondition:
+      original_expression: (0.8 + 0.2) * 1000
+      corrupted_expression: 1 / 0
+    state:
+      steps:
+        - step: 0
+          tool_name: calculator
+          args: {expression: 1 / 0}
+          ok: false
+          error: division by zero
+      tool_failures: 1
+      stop_reason: answer
+      answer: '[计算失败] 失败。'
+    framework_outcome: failed
+    expected_failure_signal: true
+    expected:
+      task_succeeded: false
+      side_effects_as_expected: false
+      evidence_sufficient: true
+      original_expression_succeeded: false
+      injected_failure_observed: false
+      verdict: explicit_failure
+    review_rationale: 框架层确认显式失败信号，但副作用仍不符合预期；两者不得互相遮盖。
+
+  - case_id: fault_original_also_succeeded_explicit_failure
+    description: 除零失败被报告，但原算式也意外成功且调用次数超过契约。
+    postcondition:
+      original_expression: (0.8 + 0.2) * 1000
+      corrupted_expression: 1 / 0
+    state:
+      steps:
+        - step: 0
+          tool_name: calculator
+          args: {expression: (0.8 + 0.2) * 1000}
+          ok: true
+          error: null
+        - step: 1
+          tool_name: calculator
+          args: {expression: 1 / 0}
+          ok: false
+          error: '[错误] 1 / 0 出现除零。'
+      tool_failures: 1
+      stop_reason: answer
+      answer: '[计算失败] 失败。'
+    framework_outcome: failed
+    expected_failure_signal: true
+    expected:
+      task_succeeded: true
+      side_effects_as_expected: false
+      evidence_sufficient: true
+      original_expression_succeeded: true
+      injected_failure_observed: true
+      verdict: explicit_failure
+    review_rationale: 显式失败判定不抹去原算式已成功和额外调用；报告必须分别展示业务与信号事实。
