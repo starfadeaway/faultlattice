@@ -80,6 +80,14 @@ class CounterfactualRunner:
                 "模型提供方状态声明协议与任务冻结值不一致: "
                 f"provider={provider_protocol or 'missing'}, task={task_protocol or 'missing'}"
             )
+        task_prompt_revision = task.model.prompt_revision if task.model is not None else None
+        provider_prompt_revision = getattr(self.model, "prompt_revision", None)
+        if provider_prompt_revision != task_prompt_revision:
+            raise ConfigurationError(
+                "模型提供方提示版本与任务冻结值不一致: "
+                f"provider={provider_prompt_revision or 'missing'}, "
+                f"task={task_prompt_revision or 'missing'}"
+            )
         prefix = self._prefix_before_first_injection(source_dir)
         return execute_run(
             task,

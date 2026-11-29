@@ -193,13 +193,29 @@ class ModelSpec(BaseModel):
     state_claim_protocol: Literal["directive_failure_v1", "independent_judgment_v1"] = (
         "directive_failure_v1"
     )
+    prompt_revision: Literal[
+        "m3_precall_v1", "m3_precall_format_v2", "m3_precall_decision_v2"
+    ] = "m3_precall_v1"
+
+    @model_validator(mode="after")
+    def _check_prompt_revision(self) -> ModelSpec:
+        if (
+            self.prompt_revision == "m3_precall_decision_v2"
+            and self.state_claim_protocol != "independent_judgment_v1"
+        ):
+            raise ConfigurationError(
+                "m3_precall_decision_v2 只能配合 independent_judgment_v1"
+            )
+        return self
 
     @model_serializer(mode="wrap")
     def _omit_legacy_default_protocol(self, handler: Any) -> dict[str, Any]:
-        """默认协议不进入序列化，保持历史任务指纹与公开报告逐字可复算。"""
+        """默认协议与提示版本不进入序列化，保持历史任务指纹和报告可复算。"""
         data = dict(handler(self))
         if data.get("state_claim_protocol") == "directive_failure_v1":
             data.pop("state_claim_protocol")
+        if data.get("prompt_revision") == "m3_precall_v1":
+            data.pop("prompt_revision")
         return data
 
 

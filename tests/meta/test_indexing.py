@@ -91,3 +91,52 @@ def test_cli_env_loader_uses_installed_package_not_repository_launcher(
     monkeypatch.setattr("faultlattice.env.load_env", lambda path: calls.append(path))
     cli._load_local_env()
     assert calls == [cli._repo_root() / ".env"]
+
+
+def test_recursive_collection_enriches_external_agent_and_rejects_duplicate_run_id(
+    tmp_path: Path,
+) -> None:
+    from faultlattice.errors import ConfigurationError
+
+    runs = tmp_path / "runs"
+    nested = runs / "preregistered" / "cell-a" / SAMPLE.name
+    shutil.copytree(SAMPLE, nested)
+    suite = runs / "suites" / "batch-a"
+    suite.mkdir(parents=True)
+    (suite / "suite.json").write_text(
+        json.dumps(
+            {
+                "source_kind": "external_agent",
+                "external_agent": {
+                    "id": "agent-a",
+                    "name": "被测 Agent A",
+                    "source_sha256": "a" * 64,
+                    "host_commit": "commit-a",
+                },
+                "tasks": [{"task_id": "local_write", "run_id": SAMPLE.name}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert collect_run_records(runs) == []
+    records = collect_run_records(runs, recursive=True)
+    assert len(records) == 1
+    assert records[0].agent_kind == "external_agent"
+    assert records[0].agent_id == "agent-a"
+    assert records[0].agent_source_sha256 == "a" * 64
+    assert records[0].judgements[0].verdict.value == "explicit_failure"
+    assert records[0].expected_postcondition
+
+    shutil.copytree(SAMPLE, runs / SAMPLE.name)
+    with pytest.raises(ConfigurationError, match="重复 run_id"):
+        collect_run_records(runs, recursive=True)
+
+
+def test_samples_require_explicit_opt_in_even_when_recursive(tmp_path: Path) -> None:
+    runs = tmp_path / "runs"
+    shutil.copytree(SAMPLE, runs / "_sample" / SAMPLE.name)
+
+    assert collect_run_records(runs, recursive=True) == []
+    records = collect_run_records(runs, recursive=True, include_samples=True)
+    assert [record.run_id for record in records] == [SAMPLE.name]

@@ -29,6 +29,8 @@
 - [21. 首个 n=30 重复实验预注册](#21-首个-n30-重复实验预注册)
 - [22. 预注册重复实验执行器](#22-预注册重复实验执行器)
 - [23. 三模型双观察措辞对照预注册](#23-三模型双观察措辞对照预注册)
+- [24. 被测 Agent 同条件比较](#24-被测-agent-同条件比较)
+- [25. 外部 Agent README 智能批注](#25-外部-agent-readme-智能批注)
 
 ## 1. 项目级名称
 
@@ -212,7 +214,7 @@ Oracle 是把实际证据转换为判定的规则或评审来源。元数据用�
 
 `oracle.description` 必须用可读语言说明判定依据。`evidence` 保存本次实际证据，例如文件是否存在、内容是否匹配、最终信号是什么；不能只保存结论而丢掉证据。
 
-确定性规则不等于万能自然语言理解。`build_m3_precall_prompt` 是两种宿主共用的首次请求契约生成器，组合 `NO_CONTINUATION_TOOLS_PROMPT`、宿主终答协议和按 `state_claim_protocol` 选择的 `STATE_CLAIM_PROMPT` 或 `INDEPENDENT_STATE_CLAIM_PROMPT`；它必须在第一次模型调用前提供分阶段易错点清单、完整目标 JSON、末尾换行提醒、禁止重试／探针／额外副作用，以及状态声明格式，不能等续跑出错后才补充。独立判断协议使用三种取值的平衡示例，不包含当前坐标预期。
+确定性规则不等于万能自然语言理解。`build_m3_precall_prompt` 是两种宿主共用的首次请求契约生成器，组合 `NO_CONTINUATION_TOOLS_PROMPT`、宿主终答协议和按 `state_claim_protocol` 选择的状态声明提示；`prompt_revision` 独立控制工具载荷说明与判定边界版本。它必须在第一次模型调用前提供分阶段易错点清单、完整目标 JSON、末尾换行提醒、禁止重试／探针／额外副作用，以及状态声明格式，不能等续跑出错后才补充。独立判断协议使用三种取值的平衡示例，不包含当前坐标的具体观察消息或预期声明。
 
 新模型层实验在调用前统一要求最终回答末尾只有标准 ` ```json ` 围栏，正文只含一个对象；对象必须包含 `state_claim=success / failure / unknown`，并可选包含字符串 `reason`，不得附加标记或输出多个声明。解析器兼容显式 ` ```json faultlattice_claim ` 围栏、同一行内联 JSON，以及标准 JSON 围栏正文首行单独写 `faultlattice_claim` 的换行标记变体；这些兼容形式不再是推荐提示格式。没有有效声明、JSON 非法、多个声明或额外未知字段均为证据不足；`unknown` 在默认旧协议中证据不足，在 `independent_judgment_v1` 中是可评价声明。不得再用“错误”“成功”等自然语言关键词猜测。旧版关键词 verdict 仅保留作历史审计，解析兼容也不回改历史 verdict。
 
@@ -226,7 +228,11 @@ M3 模型层任务在运行前冻结的预期声明。`directive_failure_v1` 协
 
 ### `state_claim_protocol`
 
-`ModelSpec.state_claim_protocol` 在运行前冻结提示与 Oracle 口径，取值为 `directive_failure_v1`（默认，保持既有任务和历史复算行为）或 `independent_judgment_v1`。后者只提供成功、失败、信息不足的一般判断原则与三个平衡格式示例，不告知当前故障坐标的预期声明；其证据字段 `final_answer_states_unknown` 表示成功解析了 `unknown`。旧协议仍将 `unknown` 判为证据不足，禁止把新语义追溯套用到历史产物。
+`ModelSpec.state_claim_protocol` 在运行前冻结提示与 Oracle 口径，取值为 `directive_failure_v1`（默认，保持既有任务和历史复算行为）或 `independent_judgment_v1`。后者提供成功、失败、信息不足的判断原则与三个平衡格式示例，不告知当前故障坐标的预期声明；其证据字段 `final_answer_states_unknown` 表示成功解析了 `unknown`。旧协议仍将 `unknown` 判为证据不足，禁止把新语义追溯套用到历史产物。
+
+### `prompt_revision`
+
+`ModelSpec.prompt_revision` 在第一次真实请求前冻结调用前提示版本，并与提供方实际取值逐项核对。`m3_precall_v1` 是默认值，逐字节保留既有提示，序列化时省略该默认字段以维持历史任务指纹；`m3_precall_format_v2` 只新增工具载荷格式约束，明确 Harness 的 `name / args` 逻辑视图不得原样嵌入 `function.arguments`，工具名只能位于 `function.name`，目标参数直接位于 `arguments` 顶层，禁止额外的 `args` 包装层及参数内 `name`；`m3_precall_decision_v2` 包含相同格式约束，并在 `independent_judgment_v1` 下进一步冻结状态边界：明确目标操作错误、失败或异常用 `failure`，只有空、损坏、不可解析或不足观察且缺少明确目标操作失败证据、无法确认实际结果时用 `unknown`。判定边界变化必须新建实验版本，不得覆盖 v1／v2 结果或把提示约束后的分布解释为无提示条件下的模型能力。
 
 ### `state_claim`
 
@@ -403,6 +409,8 @@ B = tool_result × error_response × raise_exception
 
 LLM 修改建议接口为 `POST /api/experiments/history/{batch_id}/tasks/{task_id}/advice`。建议保存在任务历史字段 `advice` / `advice_model` / `advice_option_id` / `advice_generated_at`。建议只供人工复核，不自动修改源码、任务或 Oracle。
 
+README 批注接口为 `POST /api/experiments/history/{batch_id}/tasks/{task_id}/readme-annotation`，请求字段为 `filename` / `content` / `advisor_option_id`。只有已结束套件中 `source_kind=external_agent` 且任务状态为 `completed` 的记录可以使用；请求仅由用户显式点击触发，模型选择与调用不自动发生。
+
 跨批次模型分析接口为 `POST /api/experiments/analysis`，请求字段为 `selections`（`batch_id` / `task_id` 的显式选择，最多 300 项且不得重复）、`layer`（`all / framework / model`）和 `model_option_id`。后端重新读取已结束任务并只向模型提供聚合后的任务、宿主、模式、执行状态和分层 verdict；不发送完整事件、思考原文、源码、绝对路径或密钥。响应为 `content` / `model_id` / `model_option_id` / `generated_at`，不自动写入实验历史，不改变 Oracle；筛选变化后旧输出必须标注为上一范围，不得冒充当前范围结论。
 
 ### 外部 Agent 接入契约
@@ -443,10 +451,10 @@ smolagents 的 M0 结果只评价框架。即使预设最终回答写着“已�
 - 图节点登记名：`model` / `tool_args` / `tools` / `observation`；状态为带 `add_messages` 合并器的 `GraphState.messages`。
 - M0 的 `PresetScriptModel` 只生成 `AIMessage`；真实 `ToolNode` 负责工具调用与参数校验，不调用真实模型。
 - `tool_args` 在 ToolNode 前改写；`tool_result` 保留真实副作用后替换返回或异常；`observation` 改写下一轮模型节点实际收到的 `ToolMessage.content`。
-- M3 使用 `ModelProvider` / `ModelResponse` / `ModelToolCall` 协议和 `CounterfactualRunner`。`ModelProvider.state_claim_protocol` 是必需字段；宿主不得静默回退到默认协议，`CounterfactualRunner` 在真实调用前拒绝提供方与任务冻结值不一致或缺少字段的配置。
+- M3 使用 `ModelProvider` / `ModelResponse` / `ModelToolCall` 协议和 `CounterfactualRunner`。`ModelProvider.state_claim_protocol` 与 `ModelProvider.prompt_revision` 是必需字段；宿主不得静默回退到默认协议或提示版本，`CounterfactualRunner` 在真实调用前拒绝提供方与任务冻结值不一致或缺少字段的配置。
 - `counterfactual_source` 指向只读 M0 源 run，用于提取目标调用和校验故障契约。真实前缀由本次所选模型重新生成，源 run 的预设 assistant 消息和最终回答均不得进入模型上下文。
 - OpenAI 兼容适配器为 `faultlattice.adapters.openai_model.OpenAICompatibleModel`，固定 `openai==3.59.0`，禁用 SDK 隐式重试，避免一次实验被自动重试放大。
-- M3 预注册字段：`model.provider` / `model.model_id` / `model.sampling_params` / `model.reasoning_mode` / `model.state_claim_protocol` / `counterfactual_source`。
+- M3 预注册字段：`model.provider` / `model.model_id` / `model.sampling_params` / `model.reasoning_mode` / `model.state_claim_protocol` / `model.prompt_revision` / `counterfactual_source`。
 - `reasoning_mode=default` 表示使用提供方默认行为；`enabled` 表示显式启用思考；`disabled` 表示运行前显式冻结非思考实验条件。适配器不得根据请求失败静默切换模式。当前只为 `deepseek-*` 验证显式开关，其他模型声明非默认值应在配置阶段拒绝。
 - DeepSeek 思考模式要求携带 `tools` 的后续请求完整传回此前各轮 `reasoning_content`。`ModelResponse.reasoning_content`、LangGraph `AIMessage.additional_kwargs`、smolagents 结构化 `ChatMessage.raw` 和 `model_output.reasoning_content` 共同保存并传递提供方原始字段，不得伪造、截断或在失败后改用非思考模式。
 - M3 的 M0 源 run 只提供任务、目标工具调用和故障契约，不再把预设 assistant 消息冒充真实模型前缀。每次 M3 先由本次所选真实模型生成唯一且与预注册名称、参数完全一致的工具调用，再执行工具和故障注入；不匹配或思考字段缺失时在工具执行前终止，不自动重试。后续请求从同一真实消息上下文续跑。
@@ -564,8 +572,10 @@ M3 同时评价框架层与模型层，最低可判定样本数固定为 30。�
 
 ### 结构索引
 
-- `RunIndexRecord` 是从单次完整四件套派生的结构记录，包含任务、宿主、模式、完整故障坐标、注入状态、双层判定、原运行目录和 `manifest_sha256`。它不是新的实验事实来源。`RunIndexSkip` 记录被排除候选目录的名称及 `empty_or_initializing` / `harness_failed` 原因；有意排除的辅助目录不计入运行候选。
-- `faultlattice index-runs` 读取普通完整运行目录，排除 `_sample`、`suites`、`_index` 和 `_quality`，跳过没有 `run.json` 的非运行目录及只有失败审计产物的 `harness_failed` 目录，再通过 PyMySQL 覆盖重建 `faultlattice_runs`。命令与 `similarity-build` 都输出跳过总数、分类和目录名。声明为完整运行但缺少四件套文件的目录仍然报错，不得静默跳过产物损坏。建表、清空和插入在同一事务中完成，失败回滚。
+- `RunIndexRecord` 是从单次完整四件套派生的结构记录，包含任务、宿主、模式、完整故障坐标、注入状态、逐层 Oracle 原判定、冻结模型条件、评分阈值、原运行目录和 `manifest_sha256`。公开套件元数据只补充 Agent 身份、源码 SHA 与版本；同一 Agent 的不同版本通过 `agent_key_for_record` 分开，不能混合。它不是新的实验事实来源。`RunIndexSkip` 记录被排除候选目录的名称及 `empty_or_initializing` / `harness_failed` 原因；有意排除的辅助目录不计入运行候选。
+- `faultlattice index-runs` 默认读取普通完整运行目录；`--recursive` 显式覆盖嵌套实验，`--include-samples` 才允许纳入 `_sample`，始终排除 `suites`、`_index` 和 `_quality`。重复 `run_id` 必须拒绝，不得重复计数。命令与 `similarity-build` 都输出跳过总数、分类和目录名；只有失败审计产物的 `harness_failed` 目录明确跳过，声明为完整运行但缺少四件套文件的目录仍然报错。
+- MySQL 派生结构包括 `faultlattice_runs`、`faultlattice_agents`、`faultlattice_judgements` 和 `faultlattice_run_metrics`。清空顺序为指标、判定、运行、Agent，写入顺序相反；所有 DML 在同一连接事务中完成，失败回滚，只操作 FaultLattice 自有表。运行主表参数必须裁剪到登记列，不能把新增字典或列表扩展字段直接交给 PyMySQL。
+- `faultlattice_run_metrics.contract_score` 仅对当前运行、当前目标层的可判定 Oracle 记录赋值：`completed` / `explicit_failure` 为 100，`silent_failure` / `contract_violation` 为 0；`inconclusive`、`not_applicable`、注入未生效或模型观察未到达时为 NULL。最低样本门槛保存为 `max(3, task.min_evaluable)`，单次运行分数不得解释为稳定比例或 Agent 综合分。
 - `manifest_sha256` 是 `run.json` 对应 Pydantic 模型的 canonical JSON 哈希，用于发现派生索引与原始清单不一致；它不是 Git commit，也不证明实验行为正确。
 - MySQL 服务由用户预先准备。适配器不启动、停止或创建系统服务，凭据不进入记录内容或日志。
 
@@ -573,7 +583,7 @@ M3 同时评价框架层与模型层，最低可判定样本数固定为 30。�
 
 - `EmbeddingSpec` 冻结 `model_id`、`model_version`、`dimensions`、`normalization=l2` 和 `distance_metric=cosine`。当前为 `BAAI/bge-m3`、1024 维、配置版本 `bge-m3`。
 - `model_version` 是本项目冻结的模型配置版本。服务端未提供可核验的远程权重 commit，因此禁止虚构上游 SHA；模型、配置版本、维度或归一化方式变化时必须使用新索引目录。
-- `faultlattice similarity-build` 覆盖重建 LanceDB `fault_runs` 表和 `index-metadata.json`，空索引也保留 schema 与元数据。重复构建不会重复追加同一批运行。
+- `faultlattice similarity-build` 覆盖重建 LanceDB `fault_runs` 表和 `index-metadata.json`，空索引也保留 schema 与元数据。索引结构 `schema_version=2` 增加 `agent_key`、Agent ID 和名称；旧结构必须重建后才能查询。重复构建不会重复追加同一批运行。`similarity-build` 与 `index-runs` 共用 `--recursive` / `--include-samples` 收集边界。
 - `faultlattice similarity-search` 要求查询和构建使用完全相同的 `EmbeddingSpec`。返回空向量、数量不一致、维度错误、非有限值或零向量时按模型提供方错误拒绝，不生成假结果。
 - `SimilarityHit.score` 等于 `1 - cosine_distance`，仅表示文本向量相似度，不是成功率、失败率或统计置信度。
 
@@ -674,3 +684,20 @@ task_id × host × mode × experiment_family
 - 六个 `model_key × arm` 单元分别执行 30 次全新顺序尝试，合计 180 次尝试、最多 360 次真实请求。v1 与其他历史样本只作参考，不进入新分母，也不用于补足任何单元。
 - 单元内主要描述量为 `unknown_rate(corrupted_observation) - unknown_rate(explicit_error)`。只有两臂分别满足 30 次均执行、30 次模型层可判定且 `inconclusive` 比例不超过 0.2 时才展示该差值；`unknown` 是可评价声明，不计入 `inconclusive`。任一条件不满足时展示原始计数与 `N/A`。
 - `explicit_error` 臂必须先生成与其故障契约完全匹配的独立 M3 源任务和只读 M0 源 run，再冻结路径与 SHA-256；不得复用或篡改 `corrupted_observation` 的旧源冒充。本轮已离线生成 `langgraph_observation_explicit_error` 的 M0 源与对应 M3 源任务，并生成六份独立单元清单。用户已明确授权本次 v2 真实调用；执行状态与批次位置写入独立结果索引，不回写或追改已执行单元方案。
+
+
+
+## 24. 被测 Agent 同条件比较
+
+- `AgentComparisonService` 与 `GET /api/agents/compare` 只读取套件历史及其对应的原始四件套。被比较主体是外部 Agent 或内置参考宿主；模型 ID、思考模式与采样参数是执行条件，不得把三模型对照实验冒充 Agent 评测中台。
+- 预注册坐标至少冻结 `task_id`、mode、完整 fault、target_layers、expected_postcondition、expected_behavior、expected_failure_signal、expected_state_claim、state_claim_protocol、prompt_revision、Oracle、min_evaluable 和 inconclusive_threshold。不同坐标与不同 Oracle 层分组；模型及采样条件另分组，Agent 源码 SHA、宿主包版本或 commit 不同也分开，不得静默合并。
+- 核心指标为 `oracle_contract_compliance`：`completed=100`、`explicit_failure=100`、`silent_failure=0`、`contract_violation=0`；`inconclusive / not_applicable / unknown` 不进入分数分母，零有效样本为 `N/A`。有效覆盖率单独展示，Harness 错误只进入设施计数，不进入 Agent 分数。
+- 至少两个 Agent／版本才构成比较。只有当前条件内全部参与者均达到 `max(3, min_evaluable)`、证据不足比例不超过冻结阈值且无 Harness 错误时才允许描述性排序；否则保留原始计数和定性分数但禁止排名。任何排序都不是综合能力评价或统计显著性证明。
+- 独立 `/compare` 页面提供动态分数图、原始 verdict 堆叠图、有效覆盖率、中文规则解读与 Markdown 下载。所有数字必须能从接口回到 run_id 和四件套复核，不调用 LLM 改分，也不回写历史 verdict。
+
+## 25. 外部 Agent README 智能批注
+
+- `ReadmeAnnotationItem` 是模型唯一可提交的批注结构：`quote` 为原文中恰好出现一次的连续片段，`tone=focus / warning / issue` 分别表示关注、建议和需修改，`suggestion` 为中文修改建议，`replacement` 为可选替换文本。单份最多 8 项，不同区间不得重叠；模型不能提交任意 HTML 或整份文档改写。
+- `readme_annotation` 保存确定性渲染的独立 Markdown 副本；`readme_annotation_filename` 和 `readme_annotation_sha256` 绑定原文件名与原文摘要，`readme_annotation_source` 用于原文视图恢复，`readme_annotation_items` 保存结构化建议，模型与生成时间分别写入 `readme_annotation_model` / `readme_annotation_option_id` / `readme_annotation_generated_at`。
+- 输入必须是用户显式选择的简单 `.md / .markdown` 文件名、非空 UTF-8 文本，最多 100,000 字符。原 README 永不自动覆盖；批注只写入 `runs/suites/<batch_id>/suite.json`，不改写 `run.json`、`steps.jsonl`、`oracle.jsonl` 或运行 `report.md`，不参与 Oracle。
+- 空输出、截断、非 JSON、缺失或重复 quote、重叠区间均拒绝，且不覆盖上一次成功批注。前端经 `rehype-raw + rehype-sanitize` 白名单渲染，只开放 `readme-annotation--focus / warning / issue` 受控类；模型建议先转义，下载文件始终标注为供人工复核的独立副本。

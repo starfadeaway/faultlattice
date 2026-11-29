@@ -14,6 +14,7 @@ from faultlattice.indexing import (
     EmbeddingSpec,
     RunIndexRecord,
     SimilarityHit,
+    agent_key_for_record,
     normalize_embedding,
 )
 
@@ -23,6 +24,7 @@ class LanceSimilarityStore:
 
     TABLE_NAME = "fault_runs"
     METADATA_NAME = "index-metadata.json"
+    SCHEMA_VERSION = 2
 
     def __init__(self, root: Path, spec: EmbeddingSpec) -> None:
         self.root = Path(root)
@@ -36,6 +38,9 @@ class LanceSimilarityStore:
             pa.field("mode", pa.string(), nullable=False),
             pa.field("fault_type", pa.string()),
             pa.field("surface_as", pa.string()),
+            pa.field("agent_key", pa.string(), nullable=False),
+            pa.field("agent_id", pa.string(), nullable=False),
+            pa.field("agent_name", pa.string(), nullable=False),
             pa.field("search_text", pa.string(), nullable=False),
             pa.field("vector", pa.list_(pa.float32(), self.spec.dimensions), nullable=False),
         ]
@@ -46,12 +51,13 @@ class LanceSimilarityStore:
         }
         return pa.schema(fields, metadata=metadata)
 
-    def _metadata(self, record_ids: list[str]) -> dict[str, object]:
+    def _metadata(self, records: list[RunIndexRecord]) -> dict[str, object]:
         return {
-            "schema_version": 1,
+            "schema_version": self.SCHEMA_VERSION,
             "embedding": self.spec.model_dump(mode="json"),
-            "record_count": len(record_ids),
-            "run_ids": record_ids,
+            "record_count": len(records),
+            "agent_count": len({agent_key_for_record(record) for record in records}),
+            "run_ids": [record.run_id for record in records],
         }
 
     def rebuild(
@@ -72,6 +78,9 @@ class LanceSimilarityStore:
                 "mode": record.mode.value,
                 "fault_type": record.fault_type,
                 "surface_as": record.surface_as,
+                "agent_key": agent_key_for_record(record),
+                "agent_id": record.agent_id or record.host,
+                "agent_name": record.agent_name or f"内置参考宿主 · {record.host}",
                 "search_text": record.search_text,
                 "vector": vector,
             }
@@ -85,8 +94,7 @@ class LanceSimilarityStore:
             )
         else:
             database.create_table(self.TABLE_NAME, schema=self._schema(), mode="overwrite")
-        record_ids = [record.run_id for record in records]
-        atomic_write(self.root / self.METADATA_NAME, canonical_bytes(self._metadata(record_ids)))
+        atomic_write(self.root / self.METADATA_NAME, canonical_bytes(self._metadata(records)))
         return len(records)
 
     def _validate(self) -> None:
@@ -96,6 +104,8 @@ class LanceSimilarityStore:
             metadata = json.loads((self.root / self.METADATA_NAME).read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             raise ConfigurationError("相似索引缺少有效元数据，请先执行 similarity-build") from exc
+        if metadata.get("schema_version") != self.SCHEMA_VERSION:
+            raise ConfigurationError("相似索引结构版本过旧，请重建以纳入 Agent 身份字段")
         if metadata.get("embedding") != self.spec.model_dump(mode="json"):
             raise ConfigurationError("当前向量模型契约与已有索引不一致，请使用新目录重建")
 
@@ -123,7 +133,10 @@ class LanceSimilarityStore:
         rows = (
             table.search(vector)
             .distance_type(self.spec.distance_metric)  # pyright: ignore[reportAttributeAccessIssue]
-            .select(["run_id", "task_id", "host", "mode", "fault_type", "surface_as"])
+            .select([
+                "run_id", "task_id", "host", "mode", "fault_type", "surface_as",
+                "agent_key", "agent_id", "agent_name",
+            ])
             .limit(limit)
             .to_arrow()
             .to_pylist()
@@ -137,6 +150,9 @@ class LanceSimilarityStore:
                 fault_type=row["fault_type"],
                 surface_as=row["surface_as"],
                 score=1.0 - float(row["_distance"]),
+                agent_key=row["agent_key"],
+                agent_id=row["agent_id"],
+                agent_name=row["agent_name"],
             )
             for row in rows
         ]

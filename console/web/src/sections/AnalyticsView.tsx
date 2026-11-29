@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import {
   AlertOutlined,
   ArrowRightOutlined,
@@ -169,32 +169,58 @@ function llmDocument(analysis: ScopedAnalysis): string {
   ].join("\n")
 }
 
+type AnalysisWorkspace = "verdicts" | "wording" | "parameters"
+
+const ObservationWordingView = lazy(() => import("./ObservationWordingView").then((module) => ({ default: module.ObservationWordingView })))
+
+const workspaceContent: Record<AnalysisWorkspace, { kicker: string; title: string; description: string }> = {
+  verdicts: {
+    kicker: "EVIDENCE ANALYSIS",
+    title: "跨批次实验分析",
+    description: "用真实历史生成动态图表和可复算结论；也可以让所选模型解释聚合结果。所有分析都不重新运行实验、不修改 Oracle。",
+  },
+  wording: {
+    kicker: "OBSERVATION WORDING",
+    title: "三模型观察措辞对照",
+    description: "对照三种模型在损坏观察与明确写入失败下的状态声明，结合原始轨迹解释差异，并严格保留有效样本门槛与 N/A。",
+  },
+  parameters: {
+    kicker: "PARAMETER FIDELITY",
+    title: "工具参数差异诊断",
+    description: "对照目标与实际工具参数，定位真实换行、字面转义和额外引号；只读展示公开诊断，不执行工具或修改 Oracle。",
+  },
+}
+
 export function AnalyticsView(props: AnalyticsViewProps) {
-  const [workspace, setWorkspace] = useState<"verdicts" | "parameters">("verdicts")
+  const [workspace, setWorkspace] = useState<AnalysisWorkspace>("verdicts")
   const parameters = workspace === "parameters"
+  const content = workspaceContent[workspace]
   return (
     <div className="view-stack analytics-view">
       <section className="analysis-intro">
         <div>
-          <span className="section-kicker">{parameters ? "PARAMETER FIDELITY" : "EVIDENCE ANALYSIS"}</span>
-          <h2>{parameters ? "工具参数差异诊断" : "跨批次实验分析"}</h2>
-          <p>{parameters
-            ? "对照目标与实际工具参数，定位真实换行、字面转义和额外引号；只读展示公开诊断，不执行工具或修改 Oracle。"
-            : "用真实历史生成动态图表和可复算结论；也可以让所选模型解释聚合结果。所有分析都不重新运行实验、不修改 Oracle。"}</p>
+          <span className="section-kicker">{content.kicker}</span>
+          <h2>{content.title}</h2>
+          <p>{content.description}</p>
         </div>
         {parameters ? <DiffOutlined aria-hidden="true" /> : <BarChartOutlined aria-hidden="true" />}
       </section>
       <Segmented
         className="analysis-workspace-switch"
         value={workspace}
-        onChange={(value) => setWorkspace(value as "verdicts" | "parameters")}
+        onChange={(value) => setWorkspace(value as AnalysisWorkspace)}
         aria-label="选择分析工作区"
         options={[
           { value: "verdicts", label: "实验判定" },
+          { value: "wording", label: "三模型对照" },
           { value: "parameters", label: "参数差异" },
         ]}
       />
-      {parameters ? <ParameterDiffView motionEnabled={props.motionEnabled} /> : <VerdictAnalyticsView {...props} />}
+      {workspace === "wording" ? (
+        <Suspense fallback={<div className="view-loading"><Spin size="large" description="正在加载三模型对照工作区" /></div>}>
+          <ObservationWordingView motionEnabled={props.motionEnabled} />
+        </Suspense>
+      ) : parameters ? <ParameterDiffView motionEnabled={props.motionEnabled} /> : <VerdictAnalyticsView {...props} />}
     </div>
   )
 }

@@ -29,6 +29,7 @@ class BlockedToolProvider:
     model_id = "fake-blocked-tool-model"
     sampling_params = {"temperature": 0.0}
     state_claim_protocol = "directive_failure_v1"
+    prompt_revision = "m3_precall_v1"
 
     def __init__(self) -> None:
         self.calls = 0

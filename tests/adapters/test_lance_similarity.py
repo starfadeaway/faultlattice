@@ -44,10 +44,14 @@ def test_lancedb_rebuild_and_cosine_search(tmp_path: Path) -> None:
     assert len(hits) == 1
     assert hits[0].run_id == "run-a"
     assert hits[0].score == pytest.approx(1.0)
+    assert hits[0].agent_id == "local_controlled"
+    assert hits[0].agent_name == "内置参考宿主 · local_controlled"
     metadata = json.loads((tmp_path / "index" / "index-metadata.json").read_text(encoding="utf-8"))
+    assert metadata["schema_version"] == 2
     assert metadata["embedding"]["model_version"] == "v1"
     assert metadata["embedding"]["normalization"] == "l2"
     assert metadata["record_count"] == 2
+    assert metadata["agent_count"] == 1
 
     # 覆盖重建不会把同一批运行重复追加。
     assert store.rebuild(_records(), provider) == 2
@@ -85,3 +89,17 @@ def test_lancedb_empty_index_and_provider_count_mismatch(tmp_path: Path) -> None
         store.search("alpha", EmptyEmbedding(spec))
     with pytest.raises(ModelProviderError, match="数量与索引记录"):
         store.rebuild(_records(), EmptyEmbedding(spec))
+
+
+def test_lancedb_rejects_legacy_schema_before_query(tmp_path: Path) -> None:
+    spec = EmbeddingSpec(model_id="fake-embedding", model_version="v1", dimensions=2)
+    store = LanceSimilarityStore(tmp_path / "index", spec)
+    provider = FakeEmbedding(spec)
+    store.rebuild(_records(), provider)
+    metadata_path = tmp_path / "index" / "index-metadata.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    metadata["schema_version"] = 1
+    metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+
+    with pytest.raises(ConfigurationError, match="结构版本过旧"):
+        store.search("alpha", provider)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
 
+from console.server.agent_comparison import AgentComparisonService
 from console.server.authoring import (
     AdapterDraftRequest,
     AIAuthoringService,
@@ -23,6 +25,7 @@ from console.server.authoring import (
 from console.server.diagnostics import ParameterDiffService
 from console.server.experiments import AnalysisRequest, ExperimentService
 from console.server.external_agents import ExternalAgentService
+from console.server.observation_wording import ObservationWordingService
 from console.server.service import ProjectService
 from faultlattice.errors import ConfigurationError, FaultLatticeError
 
@@ -36,7 +39,9 @@ load_env(ROOT / ".env")
 
 service = ProjectService(ROOT)
 experiment_service = ExperimentService(ROOT)
+agent_comparison_service = AgentComparisonService(ROOT)
 parameter_diff_service = ParameterDiffService(ROOT)
+observation_wording_service = ObservationWordingService(ROOT)
 external_agent_service = ExternalAgentService(ROOT)
 task_authoring_service = TaskAuthoringService(ROOT, external_agent_service)
 ai_authoring_service = AIAuthoringService(ROOT, task_authoring_service)
@@ -64,6 +69,12 @@ class RunSuiteRequest(BaseModel):
 
 
 class AdviceRequest(BaseModel):
+    advisor_option_id: str | None = None
+
+
+class ReadmeAnnotationRequest(BaseModel):
+    filename: str
+    content: str
     advisor_option_id: str | None = None
 
 
@@ -174,9 +185,24 @@ def experiment_history() -> list[dict]:
     return experiment_service.history()
 
 
+@app.get("/api/agents/compare")
+def compare_agents() -> dict:
+    return agent_comparison_service.compare(experiment_service.history()).model_dump(mode="json")
+
+
 @app.get("/api/analysis/parameter-diffs")
 def parameter_diffs() -> dict:
     return parameter_diff_service.list()
+
+
+@app.get("/api/analysis/observation-wording")
+def observation_wording() -> dict:
+    try:
+        return observation_wording_service.load()
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="三模型对照汇总或报告不存在") from exc
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail=f"三模型对照汇总校验失败：{exc}") from exc
 
 
 @app.post("/api/experiments/analysis")
@@ -210,6 +236,24 @@ def experiment_advice(batch_id: str, task_id: str, request: AdviceRequest | None
     try:
         return experiment_service.generate_advice(
             batch_id, task_id, request.advisor_option_id if request else None
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FaultLatticeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/experiments/history/{batch_id}/tasks/{task_id}/readme-annotation")
+def experiment_readme_annotation(
+    batch_id: str, task_id: str, request: ReadmeAnnotationRequest
+) -> dict:
+    try:
+        return experiment_service.generate_readme_annotation(
+            batch_id,
+            task_id,
+            filename=request.filename,
+            content=request.content,
+            advisor_option_id=request.advisor_option_id,
         )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

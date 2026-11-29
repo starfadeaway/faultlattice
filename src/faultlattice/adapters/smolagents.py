@@ -633,6 +633,7 @@ class SmolagentsHost:
                 "禁止在 content 中用 Action:、DSML、XML 或其它文本模拟工具调用；"
                 "即使文本内含状态声明，也不能代替原生 final_answer 工具调用。",
                 state_claim_protocol=provider.state_claim_protocol,
+                prompt_revision=provider.prompt_revision,
             )
         try:
             answer = agent.run(prompt)

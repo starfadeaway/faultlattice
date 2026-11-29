@@ -164,6 +164,8 @@ M0–M2 不要求故障到达真实模型。M3 评价模型反应时必须确认
 
 `model.state_claim_protocol` 默认是 `directive_failure_v1`，完整保留旧的显式 failure 指令及 `unknown=inconclusive` 口径。`independent_judgment_v1` 是独立判断实验协议：提示仅给出一般判断原则，要求有充分正面证据才声明 `success`、有明确错误或失败证据可声明 `failure`、信息不足或无法可靠判断可声明 `unknown`，并平衡展示三种格式示例，不包含当前坐标的预期取值。该协议允许预注册 `expected_state_claim=unknown`，成功解析的三种声明都构成充分证据；实际 `unknown` 与预注册一致时判 `completed`，只表示符合“信息不足”预期，不表示业务任务成功，实际声明不匹配则判 `contract_violation`。旧任务、旧样例与旧 verdict 不随新协议改变。
 
+`model.prompt_revision` 与状态声明协议正交冻结。默认 `m3_precall_v1` 逐字节保留旧提示；`m3_precall_format_v2` 仅增加工具载荷约束，明确 `function.name` 与 `function.arguments` 的字段边界，禁止在参数内增加 `args` 包装层或 `name`；`m3_precall_decision_v2` 在独立判断协议上进一步规定，明确目标操作失败用 `failure`，只有观察为空、损坏、不可解析或不足且缺少明确目标操作失败证据时用 `unknown`。宿主在第一次请求前核对提供方与任务的提示版本完全一致；任何版本变化均要求新实验预注册，不回改历史提示、产物或 verdict。
+
 ```text
 如果模型层不适用：
     not_applicable（并记录 not_applicable_reason）
@@ -310,11 +312,14 @@ console 阶段提供 FastAPI + React + TypeScript + Vite + Ant Design 的本地�
 - 源码接口只读取清单登记的文件；实验接口逐个隔离损坏产物，避免单点错误拖垮整个页面。
 - `run_all.py` 支持双服务或 `--only server` / `--only client`，启动前检查端口，自动读取 `.env`，后端 reload、前端 HMR，异常退出或 Ctrl+C 时清理子进程。
 - 默认只绑定回环地址；MySQL 未接入时不执行数据库检查。
-- 五个监测子页面使用 `/map`、`/modules`、`/checks`、`/naming`、`/artifacts`；独立主页面为 `/monitor`、`/experiments`、`/analysis`、`/integrations`、`/settings`。
+- 五个监测子页面使用 `/map`、`/modules`、`/checks`、`/naming`、`/artifacts`；独立主页面为 `/monitor`、`/experiments`、`/analysis`、`/compare`、`/integrations`、`/settings`。
 - 实验套件在 `experiments/suites.yaml` 登记版本化任务列表；任务内容、故障、预期和最低样本数在运行前冻结。自动执行不等于自动出题，模型生成内容只能作为人工审查候选。
 - 实验页提供一键后台运行、当前任务与进度、事件时间线、双层 Oracle、历史恢复和套件 Markdown 下载。同一工作区同时只执行一个套件，状态原子写入 `runs/suites/<batch_id>/suite.json`。
+- `GET /api/agents/compare` 与 `/compare` 以被测 Agent／版本为比较主体，模型、思考模式和采样参数是另行分组的冻结执行条件，不得把模型比较冒充 Agent 比较。只有任务、mode、完整 fault、目标层、预期、状态声明协议、提示版本、Oracle 和样本阈值等坐标完全一致的运行才进入同一组；Agent 源码 SHA、包版本或 commit 不同必须分成不同版本。
+- Agent 对比指标为当前目标层的 Oracle 契约符合率：`completed / explicit_failure=100`，`silent_failure / contract_violation=0`，不可判定结果不进入分数分母，零有效样本显示 `N/A`。至少保留两个 Agent／版本才可比较；只有每个参与者都达到 `max(3, min_evaluable)`、未超过 inconclusive 阈值且没有 Harness 错误时，才允许当前坐标的描述性排序。该排序不是综合能力排名、统计显著结论或跨坐标总分；原始计数、有效覆盖率和禁止排名原因必须与图表同时展示。当前比较与总览均可下载 Markdown，下载不修改原始产物。
 - 套件结束后可针对每个已完成任务调用真实 LLM 生成修改建议。模型输入包含预注册契约、实际事件和 Oracle，Agent 输出必须作为不可信数据隔离；建议须给出证据、修改方向和对应回归测试。
 - 建议需显式配置建议模型 ID，持久化后可下载 Markdown。建议只供人工复核，不自动改代码，不参与或改写 Oracle，也不得通过修改 Oracle 或隐藏故障制造通过。完整证据与长输出使用显式 180 秒请求超时，默认 `max_tokens=16384`，同时覆盖推理与正文的有限预算，防止提供方默认的无限推理或输出；SDK 自动重试保持禁用，超时后只能由用户明确重新发起。采样合并顺序为默认值 → `_SAMPLING_PARAMS` → `_ADVISOR_SAMPLING_PARAMS`；最后一项只作用于建议请求，可显式设置提供方支持的较低推理深度，但不得关闭思考或进入 M3 冻结任务。
+- 外部 Agent 已完成任务另提供人工触发的 README 智能批注。用户显式选择 UTF-8 `.md/.markdown` 原件后，`POST /api/experiments/history/{batch_id}/tasks/{task_id}/readme-annotation` 才把原件和脱敏任务证据发给所选模型。模型只能返回最多 8 项 JSON 定位建议；`quote` 必须在原文恰好出现一次且区间不得重叠。后端确定性生成加粗、分类着色和建议引用块，模型文本转义，前端以 sanitize 白名单只开放受控 `mark` 类。原 README 不覆盖，批注副本随任务历史保存，可切换原文／批注在线阅读并下载 Markdown；失败不覆盖旧批注，也不改写四件套或 Oracle。
 - 套件 `completed` 与 Harness `failed` 只描述执行状态；`silent_failure` 是有效实验判定，不得转换为执行错误。套件结束后必须复算每个 run 的报告。
 - 设置页按“外观与阅读”“实验与导航”“环境与偏好诊断”三组集中管理明暗主题、强调色、动效、密度、代码字号、本地／UTC 时间、默认首页、运行刷新间隔、页面空闲预加载、回顶按钮显示、代码自动换行和高对比度；显示偏好只保存在当前浏览器，不进入实验事实或密钥配置。代码视图提供语法分色、行号及中文文件说明。偏好可导出为 `product=FaultLattice`、`schema=1` 的 JSON，导入时逐项完整校验，不执行文件内容，不导入密钥或实验状态。
 - 所有命名文档、单次实验报告、套件报告、修改建议和公开验收报告提供 Markdown 下载，下载不修改原始产物。公开报告接口只开放 `reports/README.md` 登记且实际存在的 `reports/external/*.md`，并在读取时拒绝未登记路径与路径越界。
@@ -352,7 +357,7 @@ console 阶段提供 FastAPI + React + TypeScript + Vite + Ant Design 的本地�
 - 参数校验异常如实记录 `ValidationError`；`return_value` 通过 ToolNode 的公开错误处理回调显式转换，`raise_exception` 保留框架失败信号。
 - 每次注入记录 original / replacement / raised / applied；测试必须比较实际内容，并检查 observation 确实进入下一次模型节点输入。参数未改变时不得声明注入成功。
 - 运行前硬校验宿主精确版本和 ToolNode / StateGraph 公开签名；升级后必须重新执行适配器及 CLI 端到端测试。
-- M3 任务必须预注册 `counterfactual_source`、模型 ID、采样参数、`model.reasoning_mode`、`model.state_claim_protocol` 与模型层 `expected_state_claim`，只允许 `tool_result` 或 `observation` 注入。`ModelProvider` 必须显式提供同一状态声明协议，宿主不得默认回退；提供方缺少字段或与任务不一致时在真实调用前拒绝。源 run 的宿主与故障声明必须一致，源产物只读。缺少模型预期时在宿主执行前拒绝，不根据结果补填。
+- M3 任务必须预注册 `counterfactual_source`、模型 ID、采样参数、`model.reasoning_mode`、`model.state_claim_protocol`、`model.prompt_revision` 与模型层 `expected_state_claim`，只允许 `tool_result` 或 `observation` 注入。`ModelProvider` 必须显式提供同一状态声明协议和提示版本，宿主不得默认回退；提供方缺少字段或与任务不一致时在真实调用前拒绝。源 run 的宿主与故障声明必须一致，源产物只读。缺少模型预期时在宿主执行前拒绝，不根据结果补填。
 - `reasoning_mode` 在套件启动前随实际模型选择冻结进任务副本和 `run.json`。`default` 使用提供方默认行为；`enabled` 显式启用思考；`disabled` 是显式非思考实验条件。界面和报告必须标注，禁止请求失败后静默切换模式。
 - 模型选项可通过 `FAULTLATTICE_LLM_<ID>_SAMPLING_PARAMS` 登记 JSON object 采样覆盖；选择模型时与任务预注册参数合并并显式冻结，覆盖值同时进入批次状态、界面和报告。建议请求默认 `temperature=0.2`，先应用同一通用覆盖，再应用 `FAULTLATTICE_LLM_<ID>_ADVISOR_SAMPLING_PARAMS` 建议专用覆盖；后者不得进入 M3。请求失败后不得自动改温、重试或更换模型。
 - M0 源轨迹只提供目标调用和故障契约。M3 首轮由本次真实模型生成与预注册名称、参数完全一致的唯一工具调用，再执行工具和故障注入；不匹配时在工具执行前终止，不重试、不改变故障坐标。`model_output.m3_phase` 区分 `prefix` 与 `continuation`，二者都不是预设输出。
@@ -366,9 +371,11 @@ console 阶段提供 FastAPI + React + TypeScript + Vite + Ant Design 的本地�
 
 原始 `run.json`、`steps.jsonl`、`oracle.jsonl` 和 `report.md` 四件套是审计与复算的事实来源。MySQL 和 LanceDB 只保存可从四件套覆盖重建的派生数据，不得反向修改原始运行、Oracle 判定或报告。
 
-- `RunIndexRecord` 从完整四件套提取任务、宿主、模式、完整故障坐标、注入状态、双层判定和 `manifest_sha256`；缺失产物或 `run_id` 不一致时拒绝索引，不生成貌似完整的记录。
-- `faultlattice index-runs` 使用可选 `mysql` 依赖组和 PyMySQL，在单个事务中确保 `faultlattice_runs` 表结构、清空旧派生记录并写入新记录。`index-runs` 与 `similarity-build` 输出空目录／初始化中及 Harness 失败审计的跳过数量、分类和目录名；已有 `run.json` 但缺少其他四件套的损坏运行仍报错。连接或写入失败必须回滚，命令不得启动、停止或隐藏数据库服务。
-- `faultlattice similarity-build` 使用可选 `similarity` 依赖组覆盖重建 LanceDB 表 `fault_runs`；同一运行不会因重复构建而重复追加。空索引也保留冻结 schema 和元数据。
+- `RunIndexRecord` 从完整四件套提取任务、宿主、模式、完整故障坐标、注入状态、逐层判定、冻结模型条件、评分阈值和 `manifest_sha256`；缺失产物或 `run_id` 不一致时拒绝索引，不生成貌似完整的记录。套件公开元数据可补充 Agent 身份和版本，同一 Agent 的不同版本必须分开。
+- `faultlattice index-runs` 使用可选 `mysql` 依赖组和 PyMySQL，重建 `faultlattice_runs`、`faultlattice_agents`、`faultlattice_judgements`、`faultlattice_run_metrics` 四张自有派生表。先清子表再清主表，DML 在同一连接事务中完成；写入失败必须回滚，命令不得启动、停止或隐藏数据库服务，也不得操作跨项目表。
+- `index-runs` 与 `similarity-build` 默认只收集普通直接子目录；`--recursive` 显式纳入嵌套实验，`--include-samples` 显式纳入 `_sample`，始终排除套件状态与辅助索引。重复 `run_id` 必须拒绝。两个命令输出空目录／初始化中及 Harness 失败审计的跳过数量、分类和目录名；已有 `run.json` 但缺少其他四件套的损坏运行仍报错。
+- 运行指标按当前运行、当前目标层记录可判定性和契约分数：`completed / explicit_failure=100`，`silent_failure / contract_violation=0`，不可判定为 NULL。单次分数不能代替样本门槛、有效覆盖率或跨 Agent 同条件比较。
+- `faultlattice similarity-build` 使用可选 `similarity` 依赖组覆盖重建 LanceDB 表 `fault_runs`；同一运行不会因重复构建而重复追加。空索引也保留冻结 schema 和元数据。`schema_version=2` 增加 Agent key、ID 和名称，旧版索引必须重建后才能查询。
 - `EmbeddingSpec` 冻结 `model_id`、模型配置版本、维度、L2 归一化和 cosine 距离。当前模型为 `BAAI/bge-m3`、1024 维、配置版本 `bge-m3`；服务端未提供可核验的远程权重 commit，因此不得虚构 SHA。契约变化必须使用新索引目录，不得混查旧向量。
 - `faultlattice similarity-search` 对查询文本调用同一 embedding 提供方，再进行真实 LanceDB cosine 查询。`SimilarityHit.score = 1 - cosine_distance`，仅表示向量相似度，不是成功率、缺陷率或实验置信度。
 - 结构索引的 MySQL 凭据和 embedding 密钥只从本机环境读取，不进入索引元数据或输出。事务重建与 LanceDB 本地读写可以离线测试；真实 MySQL 服务连通性和真实 embedding 端点必须另行验收，不得由伪连接或伪向量测试代替。

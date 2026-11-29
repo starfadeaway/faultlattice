@@ -107,6 +107,13 @@ export interface ExperimentSuite {
   advisor_model_id: string | null
 }
 
+export interface ReadmeAnnotationItem {
+  quote: string
+  tone: "focus" | "warning" | "issue"
+  suggestion: string
+  replacement: string | null
+}
+
 export interface SuiteTaskResult {
   task_id: string
   task_path: string
@@ -122,6 +129,14 @@ export interface SuiteTaskResult {
   advice_model?: string | null
   advice_option_id?: string | null
   advice_generated_at?: string | null
+  readme_annotation?: string | null
+  readme_annotation_filename?: string | null
+  readme_annotation_sha256?: string | null
+  readme_annotation_source?: string | null
+  readme_annotation_items?: ReadmeAnnotationItem[]
+  readme_annotation_model?: string | null
+  readme_annotation_option_id?: string | null
+  readme_annotation_generated_at?: string | null
 }
 
 export interface AdviceResult {
@@ -131,6 +146,19 @@ export interface AdviceResult {
   advice_model: string
   advice_option_id: string | null
   advice_generated_at: string
+}
+
+export interface ReadmeAnnotationResult {
+  task_id: string
+  content: string
+  readme_annotation: string
+  readme_annotation_filename: string
+  readme_annotation_sha256: string
+  readme_annotation_source: string
+  readme_annotation_items: ReadmeAnnotationItem[]
+  readme_annotation_model: string
+  readme_annotation_option_id: string | null
+  readme_annotation_generated_at: string
 }
 
 export interface AnalysisResult {
@@ -332,4 +360,140 @@ export interface ParameterDiffResponse {
   records: ParameterDiffRecord[]
   comparison_groups: ParameterComparisonGroup[]
   warnings: string[]
+}
+
+export type ObservationModelKey = "kimi" | "deepseek" | "minimax"
+export type ObservationArm = "corrupted_observation" | "explicit_error"
+export type StateClaim = "success" | "failure" | "unknown"
+
+export interface ObservationWordingCell {
+  cell_id: string
+  model_key: ObservationModelKey
+  arm: ObservationArm
+  status: "completed"
+  batch: string
+  report: string
+  executed_attempts: number
+  planned_attempts: number
+  model_evaluable_attempts: number
+  model_requests: number
+  prefix_mismatches: number
+  injection_failures: number
+  rate_suppressed_reason: string | null
+  state_claim_counts: Record<StateClaim, number>
+  state_claim_rates: Record<StateClaim, number> | null
+}
+
+export interface ObservationWordingComparison {
+  model_key: ObservationModelKey
+  corrupted_unknown_rate: number | null
+  explicit_unknown_rate: number | null
+  difference: number | null
+  reason: string | null
+}
+
+export interface ObservationTraceReview {
+  evidence: string
+  interpretation: string
+  sample_run_id: string
+  uncertainty_mentions?: number
+  unknown_attempts?: number
+  nested_name_and_args?: number
+  nested_args_only?: number
+  explicit_error_mentions?: number
+  failure_attempts?: number
+}
+
+export interface ObservationWordingResponse {
+  schema: string
+  experiment_id: string
+  verification: "passed"
+  status: "completed"
+  cells: ObservationWordingCell[]
+  comparisons: ObservationWordingComparison[]
+  executed_attempts: number
+  model_requests: number
+  interpretation_boundary: string
+  report_markdown: string
+  report_filename: string
+  trace_review: Record<ObservationModelKey, ObservationTraceReview>
+}
+
+
+export interface ComparedAgent {
+  agent_key: string
+  agent_id: string
+  name: string
+  kind: "builtin" | "external_agent"
+  host: string
+  source_sha256: string | null
+  host_package_version: string | null
+  host_commit: string | null
+}
+
+export interface AgentComparisonCoordinate {
+  task_id: string
+  mode: string
+  fault: Record<string, unknown> | null
+  target_layers: string[]
+  expected_postcondition: Record<string, unknown>
+  expected_behavior: string
+  expected_failure_signal: boolean | null
+  expected_state_claim: string | null
+  state_claim_protocol: string
+  prompt_revision: string
+  oracle: Record<string, unknown>
+  min_evaluable: number
+  inconclusive_threshold: number
+}
+
+export interface AgentExecutionCondition {
+  model_id: string | null
+  reasoning_mode: string | null
+  sampling_params: Record<string, unknown> | null
+}
+
+export interface AgentContractScore {
+  agent: ComparedAgent
+  score: number | null
+  coverage: number | null
+  executions: number
+  applicable: number
+  evaluable: number
+  harness_errors: number
+  verdict_counts: Record<string, number>
+  min_evaluable: number
+  rate_stability: "no_evaluable_runs" | "below_min_evaluable" | "inconclusive_threshold_exceeded" | "eligible_descriptive_rate"
+  rank_eligible: boolean
+  run_ids: string[]
+}
+
+export interface AgentConditionComparison {
+  condition_id: string
+  condition: AgentExecutionCondition
+  results: AgentContractScore[]
+  comparable: boolean
+  rankable: boolean
+  ranking_reason: string | null
+}
+
+export interface AgentCoordinateComparison {
+  comparison_id: string
+  coordinate_id: string
+  coordinate: AgentComparisonCoordinate
+  layer: string
+  conditions: AgentConditionComparison[]
+}
+
+export interface AgentComparisonResponse {
+  schema_version: 1
+  metric: "oracle_contract_compliance"
+  score_rule: Record<string, number>
+  agents: ComparedAgent[]
+  comparisons: AgentCoordinateComparison[]
+  matched_conditions: number
+  rankable_conditions: number
+  warnings: string[]
+  excluded_tasks: Record<string, number>
+  evidence_boundary: string
 }

@@ -8,6 +8,7 @@ import {
   DashboardOutlined,
   DeploymentUnitOutlined,
   ExperimentOutlined,
+  NodeIndexOutlined,
   ReloadOutlined,
   SearchOutlined,
   SettingOutlined,
@@ -28,6 +29,7 @@ const importChecksView = () => import("./sections/ChecksView")
 const importNamingView = () => import("./sections/NamingView")
 const importArtifactsView = () => import("./sections/ArtifactsView")
 const importExperimentsView = () => import("./sections/ExperimentsView")
+const importAgentComparisonView = () => import("./sections/AgentComparisonView")
 const importAnalyticsView = () => import("./sections/AnalyticsView")
 const importExternalAgentsView = () => import("./sections/ExternalAgentsView")
 const importSettingsView = () => import("./sections/SettingsView")
@@ -39,6 +41,7 @@ const ChecksView = lazy(() => importChecksView().then((module) => ({ default: mo
 const NamingView = lazy(() => importNamingView().then((module) => ({ default: module.NamingView })))
 const ArtifactsView = lazy(() => importArtifactsView().then((module) => ({ default: module.ArtifactsView })))
 const ExperimentsView = lazy(() => importExperimentsView().then((module) => ({ default: module.ExperimentsView })))
+const AgentComparisonView = lazy(() => importAgentComparisonView().then((module) => ({ default: module.AgentComparisonView })))
 const AnalyticsView = lazy(() => importAnalyticsView().then((module) => ({ default: module.AnalyticsView })))
 const ExternalAgentsView = lazy(() => importExternalAgentsView().then((module) => ({ default: module.ExternalAgentsView })))
 const SettingsView = lazy(() => importSettingsView().then((module) => ({ default: module.SettingsView })))
@@ -51,6 +54,7 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   "/naming": importNamingView,
   "/artifacts": importArtifactsView,
   "/experiments": importExperimentsView,
+  "/compare": importAgentComparisonView,
   "/analysis": importAnalyticsView,
   "/integrations": importExternalAgentsView,
   "/settings": importSettingsView,
@@ -59,7 +63,7 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
 type ThemeMode = "dark" | "light"
 type MotionPreference = "system" | "on" | "off"
 type Density = "comfortable" | "compact"
-type DefaultPage = "/monitor" | "/experiments" | "/analysis" | "/integrations"
+type DefaultPage = "/monitor" | "/experiments" | "/compare" | "/analysis" | "/integrations"
 type NavigationMode = "domains" | "pages"
 
 const monitorNavigation = [
@@ -73,6 +77,7 @@ const monitorNavigation = [
 const primaryNavigation = [
   { path: "/monitor", label: "监测", icon: <DashboardOutlined />, load: importMonitorHome },
   { path: "/experiments", label: "实验", icon: <ExperimentOutlined />, load: importExperimentsView },
+  { path: "/compare", label: "Agent 对比", icon: <NodeIndexOutlined />, load: importAgentComparisonView },
   { path: "/analysis", label: "分析", icon: <BarChartOutlined />, load: importAnalyticsView },
   { path: "/integrations", label: "接入", icon: <DeploymentUnitOutlined />, load: importExternalAgentsView },
   { path: "/settings", label: "设置", icon: <SettingOutlined />, load: importSettingsView },
@@ -92,6 +97,7 @@ const pageCopy: Record<string, { title: string; subtitle: string; code: string }
   "/naming": { title: "命名登记", subtitle: "项目术语、接口名称与变更约束", code: "MONITOR / NAMING" },
   "/artifacts": { title: "实验产物", subtitle: "原始运行四件套与可下载实验报告", code: "MONITOR / ARTIFACTS" },
   "/experiments": { title: "实验视图", subtitle: "选择内置套件或外部 Agent，运行兼容任务并复核结果", code: "EXPERIMENTS / LIVE" },
+  "/compare": { title: "Agent 对比", subtitle: "同坐标、同条件的被测 Agent 可靠性评分与动态证据对比", code: "AGENTS / COMPARISON" },
   "/analysis": { title: "实验分析", subtitle: "动态图表、规则结论、跨批次模型分析与 Markdown 输出", code: "ANALYSIS / EVIDENCE" },
   "/integrations": { title: "Agent 接入", subtitle: "登记外部宿主、真实预检并运行兼容任务", code: "AGENTS / INTEGRATIONS" },
   "/settings": { title: "设置", subtitle: "管理控制台外观、实验流程与本机偏好", code: "CONSOLE / SETTINGS" },
@@ -133,7 +139,7 @@ export default function App() {
   const [density, setDensity] = useState<Density>(() => storedValue("faultlattice-density") === "compact" ? "compact" : "comfortable")
   const [defaultPage, setDefaultPage] = useState<DefaultPage>(() => {
     const stored = storedValue("faultlattice-default-page")
-    return stored === "/experiments" || stored === "/analysis" || stored === "/integrations" ? stored : "/monitor"
+    return stored === "/experiments" || stored === "/compare" || stored === "/analysis" || stored === "/integrations" ? stored : "/monitor"
   })
   const [navigationMode, setNavigationMode] = useState<NavigationMode>(
     () => storedValue("faultlattice-navigation-mode") === "pages" ? "pages" : "domains",
@@ -160,10 +166,11 @@ export default function App() {
   const page = pageCopy[location.pathname] || pageCopy["/monitor"]
   const isSettings = location.pathname === "/settings"
   const isExperiments = location.pathname === "/experiments"
+  const isComparison = location.pathname === "/compare"
   const isAnalytics = location.pathname === "/analysis"
   const isIntegrations = location.pathname === "/integrations"
   const isRoot = location.pathname === "/"
-  const isStandalone = isExperiments || isAnalytics || isIntegrations || isSettings || isRoot
+  const isStandalone = isExperiments || isComparison || isAnalytics || isIntegrations || isSettings || isRoot
   const isMonitor = !isStandalone
   const isMonitorHome = location.pathname === "/monitor"
   const motionEnabled = motionPreference === "on" || (motionPreference === "system" && !systemReducedMotion)
@@ -312,7 +319,7 @@ export default function App() {
       codeFontSize: [12, 13, 14, 16],
       timeDisplay: ["local", "utc"],
       density: ["comfortable", "compact"],
-      defaultPage: ["/monitor", "/experiments", "/analysis", "/integrations"],
+      defaultPage: ["/monitor", "/experiments", "/compare", "/analysis", "/integrations"],
       refreshInterval: [500, 800, 1500],
     }
     for (const [key, allowed] of Object.entries(choices)) {
@@ -489,6 +496,8 @@ export default function App() {
                   completionNotifications={completionNotifications}
                   autoScrollResults={autoScrollResults}
                 />
+              ) : isComparison ? (
+                <AgentComparisonView motionEnabled={motionEnabled} />
               ) : isAnalytics ? (
                 <AnalyticsView
                   defaultAdvisorOptionId={advisorOptionId}

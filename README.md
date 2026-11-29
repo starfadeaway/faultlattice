@@ -37,7 +37,7 @@ uv run python run_all.py
 
 实验页先选择“内置参考宿主与标准套件”或当前预检通过的外部 Agent，再选择自动匹配的兼容任务并运行；M0 不调用真实模型，M3 才使用启动前选定的模型。历史结果可按对象、批次和任务筛选。实验页不会把 Harness 执行成功误写成被测 Agent 无缺陷：`silent_failure` 等判定是实验结果，配置或适配器异常才属于执行错误。套件定义位于 `experiments/suites.yaml`，状态与套件报告保存在 `runs/suites/<batch_id>/`。
 
-每个已完成任务可生成 LLM 修改建议。建议模型读取预注册契约、实际轨迹和 Oracle，输出问题证据、代码或提示词修改方向及回归测试；结果随套件历史保存并可下载 Markdown，不自动修改源码或判定。实验页的同一个模型选择同时作为 M3 与建议的默认模型：只允许启动前选择，M3 启动时冻结实际模型 ID 和原任务采样参数，执行中不可更改。也可使用 `FAULTLATTICE_MODEL_API_KEY` / `FAULTLATTICE_MODEL_BASE_URL` 兼容端点与显式的 `FAULTLATTICE_ADVISOR_MODEL_ID`，避免意外调用。
+每个已完成任务可生成 LLM 修改建议。建议模型读取预注册契约、实际轨迹和 Oracle，输出问题证据、代码或提示词修改方向及回归测试；结果随套件历史保存并可下载 Markdown，不自动修改源码或判定。外部 Agent 任务还可由用户选择对应 README 并显式调用模型生成定位批注：模型只返回唯一原文定位、分类和修改建议，系统生成独立副本，在相应位置加粗、分类着色并附建议；支持原文／批注在线切换与 Markdown 下载。原件只读，模型 HTML 不直接执行，定位无效或生成失败不会覆盖旧批注，也不影响 Oracle。实验页的同一个模型选择同时作为 M3、建议与 README 批注的默认模型：M3 只允许启动前选择，启动时冻结实际模型 ID 和原任务采样参数，执行中不可更改。也可使用 `FAULTLATTICE_MODEL_API_KEY` / `FAULTLATTICE_MODEL_BASE_URL` 兼容端点与显式的 `FAULTLATTICE_ADVISOR_MODEL_ID`，避免意外调用。
 
 ## 外部 Agent 接入
 
@@ -110,6 +110,7 @@ M3 的第一次模型请求就载入两种宿主共用的分阶段契约清单�
 - smolagents 1.26.0 真实宿主（支持 tool_args / tool_result / observation，含 CLI、M2 重放与 M3 结构化消息续跑）；
 - LangGraph 1.2.24 异构真实宿主（StateGraph / ToolNode，含参数校验、CLI、M2 重放与 M3 协议）；
 - FastAPI + React 研发与实验视图、预注册一键套件、过程事件和 Markdown 报告下载；
+- 独立 Agent／版本同坐标对比页，透明 Oracle 契约评分、动态图表、有效覆盖率、禁止排名边界与 Markdown 下载；
 - MySQL 事务型可重建结构索引、LanceDB 覆盖重建与 cosine 相似故障检索；
 - 原始四件套 baseline / current 回归质量门禁及 Markdown 审计报告；
 - AST 依赖方向检查、仓库卫生检查、GitHub Actions CI（ubuntu + windows）。
@@ -132,9 +133,9 @@ uv run faultlattice run tasks/local_hard_timeout.yaml
 | Kimi M3（旧规则） | 批次 `20261125T143001-4f916440`，模型 `kimi-k3.1-pro`，冻结采样 `{"temperature":1}`：4/4 完成、4/4 观察到达；空返回任务的旧模型 `contract_violation` 来自“未返回错误信号”的关键词误判，不是模型违约证据。 |
 | MiniMax M3（旧规则） | 批次 `20261125T143230-c250d863`，模型 `MiniMax-M3.1-Flash`，冻结采样 `{"temperature":0.0}`：4/4 完成、4/4 观察到达；旧双层 `completed` 只作审计记录，模型自述中的额外探针副作用保留在原始轨迹中，但未形成 Oracle 测量结论。 |
 | 真实修改建议 | DeepSeek、Kimi、MiniMax 均已在各自批次的 `langgraph_m3_error_continuation` 上生成并持久化建议，内容包含问题证据和回归测试；建议不参与 Oracle。 |
-| MySQL | 本机 `mysql80` 实机连接与独立 `faultlattice` 数据库索引重建成功；核对为 4 行、4 个唯一 `run_id`。 |
-| 真实 embedding | 硅基流动 `BAAI/bge-m3` 实际返回 2 个 1024 维向量，数值均有限且非零。 |
-| LanceDB | 使用四个完整 Kimi run 重建真实索引成功；真实 cosine 查询返回 4 条结果，第一条为 `20261125T143002-c4adae6c`，score 为 `0.648102`。 |
+| MySQL | 本机 `mysql80` 实机连接与独立 `faultlattice` 数据库四表重建成功；2026-11-29 递归正式范围核对为 309 次运行、9 个 Agent／版本、573 条判定、573 条运行指标，重复 `run_id=0`。17 个缺少完整四件套的 Harness 失败审计目录被明确跳过。 |
+| 真实 embedding | 硅基流动 `BAAI/bge-m3` 历史验收实际返回 2 个 1024 维向量，数值均有限且非零；本轮 Agent 索引升级没有发起新 embedding 请求。 |
+| LanceDB | 历史 v1 索引曾用四个完整 Kimi run 完成真实 cosine 查询。当前代码升级为 `schema_version=2`，已用临时目录伪向量验收真实 LanceDB 读写与查询；旧 4 条索引尚未按 v2 重建，不能把历史结果冒充本轮真实向量验收。 |
 
 建议采样与 M3 冻结采样显式分层：通用 `_SAMPLING_PARAMS` 同时作为两者的覆盖，`_ADVISOR_SAMPLING_PARAMS` 只作用于建议。Kimi 与 MiniMax 的本机建议请求显式使用较低推理深度但保留思考，不把建议参数写入 M3 任务。缺少四件套的历史失败目录仍按契约拒绝索引，没有删除或补造历史产物。
 
@@ -162,9 +163,12 @@ faultlattice batch-verify runs/<run-a> runs/<run-b> --report reports/batch-repor
 # 按需安装可选依赖；MySQL 需预先准备空数据库和账号，命令不会启动数据库。
 uv sync --group mysql --group similarity
 faultlattice index-runs --runs-root runs
+# 显式纳入嵌套实验；公开样例仍需单独使用 --include-samples 才会纳入。
+faultlattice index-runs --runs-root runs --recursive
 
 # embedding 仅读取硅基流动配置；模型契约变化时需使用新的索引目录。
 faultlattice similarity-build --runs-root runs --index-root runs/_index/lancedb
+faultlattice similarity-build --runs-root runs --index-root runs/_index/lancedb --recursive
 faultlattice similarity-search "工具错误返回后仍声称成功" --limit 5
 
 # 当前代码现场生成独立 current，再与版本化公开 baseline 比较。
@@ -174,6 +178,8 @@ uv run python scripts/check_public_regression.py \
 # 外部 Agent 只复算公开四件套与报告完整性，不在干净 CI 冒充生产重跑。
 uv run pytest tests/meta/test_public_samples.py -q
 ```
+
+MySQL 重建 `faultlattice_runs`、`faultlattice_agents`、`faultlattice_judgements`、`faultlattice_run_metrics` 四张 FaultLattice 自有派生表，分别保存运行、Agent 版本、逐层判定和运行指标；原始四件套仍是唯一事实来源。LanceDB `schema_version=2` 额外保存 Agent 身份，旧索引必须覆盖重建后才能查询。两种索引默认只读取普通直接子目录，`--recursive` 才显式扩展到嵌套实验，不会静默扩大范围。
 
 相似结果的 `score` 是 cosine similarity，不是成功率。质量门禁拒绝新增沉默失败、违反契约、注入失败、可判定样本丢失、产物缺失与复算失败；它是回归检查，不替代 pytest、Ruff 或 Pyright。外部门禁还逐层比较无故障判定是否变化，但无故障运行不进入要求实际注入的 `evaluable` 分母，也不因此获得稳定比例结论。
 

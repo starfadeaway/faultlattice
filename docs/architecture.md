@@ -65,6 +65,8 @@ core ← scripts / 公开复算工具
 
 同条件比较要求 `condition_id + prompt_sha256 + expected_tool_call` 完全一致。`source_commit` 只是名义基线锚，`source_commit_note` 说明它是否来自脏工作区及完整代码状态是否得到独立证明。派生记录数与历史完整运行数必须分别展示。
 
+`console/server/agent_comparison.py` 的 `AgentComparisonService` 负责以被测 Agent／版本为主体的同坐标只读比较。它从原始四件套和套件公开身份元数据聚合证据，按冻结任务坐标与执行条件分组，不执行实验、不调用模型、不写回 Oracle；样本不足、证据不足或存在 Harness 错误时只展示原始计数并禁止排名。前端 `/compare` 只消费该服务的派生结果，不能自行改分或拼接不同坐标。
+
 ## 6. 修改判据或历史产物的规则
 
 - 先改规范与命名登记，再改判定器、Golden Cases 和实现。

@@ -71,6 +71,7 @@ class TwoPhaseModelBudget:
         self.model_id = delegate.model_id
         self.sampling_params = dict(delegate.sampling_params)
         self.state_claim_protocol = delegate.state_claim_protocol
+        self.prompt_revision = delegate.prompt_revision
         self.requires_reasoning_content = getattr(delegate, "requires_reasoning_content", False)
 
     def generate(
@@ -246,6 +247,9 @@ def verify_prompt_bytes(
         state_claim_protocol=prereg.execution_task.model.state_claim_protocol
         if prereg.execution_task.model
         else "directive_failure_v1",
+        prompt_revision=prereg.execution_task.model.prompt_revision
+        if prereg.execution_task.model
+        else "m3_precall_v1",
     ).encode("utf-8")
     _require(prompt_path.read_bytes() == expected, "冻结提示无法由当前生成器逐字节重建")
 

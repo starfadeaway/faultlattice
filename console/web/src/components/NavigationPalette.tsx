@@ -11,6 +11,7 @@ export interface NavigationEntry {
 
 const navigationEntries: NavigationEntry[] = [
   { path: "/experiments", title: "实验与一键测试", group: "实验工作流", description: "选择内置套件或已登记 Agent，运行兼容任务并查看结果", keywords: "测试 运行 实验对象 套件 结果 建议" },
+  { path: "/compare", title: "Agent 同条件对比", group: "实验工作流", description: "按冻结任务坐标和执行条件对比被测 Agent 的契约符合率、覆盖率与原始判定", keywords: "agent 对比 排名 评分 可靠性 覆盖率 下载" },
   { path: "/analysis", title: "实验分析", group: "实验工作流", description: "跨批次聚合真实历史、分层 Oracle 分布与任务对比，可下载分析 Markdown", keywords: "分析 聚合 筛选 分布 对比 沉默失败 下载" },
   { path: "/integrations?section=hosts", title: "已登记实验对象", group: "实验工作流", description: "查看预检通过的宿主、能力、源码和兼容任务", keywords: "agent 宿主 适配器 已登记 预检" },
   { path: "/integrations?section=register", title: "接入新 Agent", group: "实验工作流", description: "上传可信适配器或使用 AI 草案，完成真实登记", keywords: "导入 上传 接入 agent readme 适配器" },

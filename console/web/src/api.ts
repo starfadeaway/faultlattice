@@ -1,4 +1,4 @@
-import type { AdapterDraftResult, AdviceResult, AnalysisResult, Artifact, CustomTask, ExperimentSuite, ExternalAgent, ModelOption, ParameterDiffResponse, ProjectSnapshot, PublicReport, SaveAdapterDraftResult, SuiteRun, TaskDraft, TaskPackResult } from "./types"
+import type { AdapterDraftResult, AdviceResult, AgentComparisonResponse, AnalysisResult, Artifact, CustomTask, ExperimentSuite, ExternalAgent, ModelOption, ObservationWordingResponse, ParameterDiffResponse, ProjectSnapshot, PublicReport, ReadmeAnnotationResult, SaveAdapterDraftResult, SuiteRun, TaskDraft, TaskPackResult } from "./types"
 
 async function responseError(response: Response, fallback: string): Promise<Error> {
   try {
@@ -46,7 +46,9 @@ export const api = {
   experimentSuites: () => request<ExperimentSuite[]>("/api/experiments/suites"),
   experimentModels: () => request<ModelOption[]>("/api/experiments/models"),
   experimentHistory: () => request<SuiteRun[]>("/api/experiments/history"),
+  agentComparison: () => request<AgentComparisonResponse>("/api/agents/compare"),
   parameterDiffs: () => request<ParameterDiffResponse>("/api/analysis/parameter-diffs"),
+  observationWording: () => request<ObservationWordingResponse>("/api/analysis/observation-wording"),
   experimentDetail: (batchId: string) =>
     request<SuiteRun>(`/api/experiments/history/${encodeURIComponent(batchId)}`),
   runSuite: (suiteId: string, modelOptionId?: string) =>
@@ -71,6 +73,18 @@ export const api = {
       `/api/experiments/history/${encodeURIComponent(batchId)}/tasks/${encodeURIComponent(taskId)}/advice`,
       "LLM 修改建议生成失败",
       { advisor_option_id: advisorOptionId },
+    ),
+  generateReadmeAnnotation: (
+    batchId: string,
+    taskId: string,
+    filename: string,
+    content: string,
+    advisorOptionId: string,
+  ) =>
+    post<ReadmeAnnotationResult>(
+      `/api/experiments/history/${encodeURIComponent(batchId)}/tasks/${encodeURIComponent(taskId)}/readme-annotation`,
+      "README 批注生成失败",
+      { filename, content, advisor_option_id: advisorOptionId },
     ),
   externalAgents: () => request<ExternalAgent[]>("/api/external-agents"),
   registerExternalAgent: (body: { agent_id: string; name: string; entrypoint: string; class_name: string }) =>

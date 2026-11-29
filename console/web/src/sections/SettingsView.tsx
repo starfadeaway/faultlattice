@@ -8,7 +8,7 @@ import { formatDateTime, type TimeDisplay } from "../utils/dateTime"
 type ThemeMode = "dark" | "light"
 type MotionPreference = "system" | "on" | "off"
 type Density = "comfortable" | "compact"
-type DefaultPage = "/monitor" | "/experiments" | "/analysis" | "/integrations"
+type DefaultPage = "/monitor" | "/experiments" | "/compare" | "/analysis" | "/integrations"
 type NavigationMode = "domains" | "pages"
 type CodeFontSize = 12 | 13 | 14 | 16
 
@@ -259,7 +259,7 @@ export function SettingsView({
           </div>
           <div className="setting-row">
             <div><strong>默认首页</strong><p>打开根地址或点击 FaultLattice 品牌时进入所选页面。</p></div>
-            <Select className="default-page-select" aria-label="默认首页" value={defaultPage} onChange={(value) => onDefaultPageChange(value as DefaultPage)} options={[{ label: "监测", value: "/monitor" }, { label: "实验", value: "/experiments" }, { label: "分析", value: "/analysis" }, { label: "接入", value: "/integrations" }]} />
+            <Select className="default-page-select" aria-label="默认首页" value={defaultPage} onChange={(value) => onDefaultPageChange(value as DefaultPage)} options={[{ label: "监测", value: "/monitor" }, { label: "实验", value: "/experiments" }, { label: "Agent 对比", value: "/compare" }, { label: "分析", value: "/analysis" }, { label: "接入", value: "/integrations" }]} />
           </div>
           <div className="setting-row">
             <div><strong>默认模型</strong><p>用于真实模型 M3 和默认修改建议；M0 不调用模型。运行前仍可在实验页调整。</p></div>

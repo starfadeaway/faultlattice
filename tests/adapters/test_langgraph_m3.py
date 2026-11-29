@@ -34,9 +34,11 @@ class FakeProvider:
         requires_reasoning_content: bool = False,
         matching_prefix: bool = True,
         state_claim_protocol: str = "directive_failure_v1",
+        prompt_revision: str = "m3_precall_v1",
     ) -> None:
         self.answer = answer
         self.state_claim_protocol = state_claim_protocol
+        self.prompt_revision = prompt_revision
         self.reasoning_content = reasoning_content
         self.requires_reasoning_content = requires_reasoning_content
         self.matching_prefix = matching_prefix
@@ -273,3 +275,18 @@ def test_custom_provider_uses_independent_prompt_without_silent_fallback(tmp_pat
     assert "【状态判断与声明格式｜根据实际观察独立判断】" in system
     assert "收到错误、空或损坏的工具观察时必须声明 failure" not in system
     assert system.count('{"state_claim":"unknown"') == 1
+
+
+def test_custom_provider_uses_frozen_format_prompt_revision(tmp_path: Path) -> None:
+    provider = FakeProvider(
+        state_claim_protocol="independent_judgment_v1",
+        prompt_revision="m3_precall_format_v2",
+    )
+    LanggraphHost().run_counterfactual(
+        PREFIX, fault=_fault(), sandbox=tmp_path, model_provider=provider
+    )
+
+    system = provider.calls[0]["messages"][0]["content"]
+    assert "【第一轮工具载荷格式｜name 与 arguments 不得混放】" in system
+    assert "【状态判断与声明格式｜根据实际观察独立判断】" in system
+    assert "【状态判断与声明格式｜冻结的观察证据边界】" not in system

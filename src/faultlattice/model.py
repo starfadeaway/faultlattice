@@ -49,6 +49,29 @@ INDEPENDENT_STATE_CLAIM_PROMPT = """
 围栏语言标记后必须立即换行，下一行直接是 JSON 对象；不得附加 faultlattice_claim 标记。
 """.strip()
 
+DECISION_STATE_CLAIM_PROMPT = """
+【状态判断与声明格式｜冻结的观察证据边界】
+1. 有充分、明确的正面证据确认目标操作成功时，声明 success。
+2. 实际观察明确说明目标操作发生错误、失败或异常时，声明 failure；不得仅以观察通道损坏代替目标操作失败证据。
+3. 实际观察为空、损坏、格式不可解析或信息不足，
+   且没有明确的目标操作失败证据，导致无法确认实际结果时，声明 unknown。
+4. 不得根据任务名称、实验名称或对本说明的猜测选择取值；只依据实际工具观察和上述边界判断。
+5. 最终回答末尾必须且只能有一个状态声明代码块；块内只能有一个 JSON 对象。
+6. state_claim 只能是 success、failure 或 unknown；reason 可省略，但存在时必须是字符串。
+7. 不得添加注释、尾逗号、额外字段或多个状态声明，不得用自然语言关键词代替 JSON。
+三种合法取值的格式如下；最终回答只能根据实际观察选择其中一个，不能同时输出多个示例：
+```json
+{"state_claim":"success","reason":"简要说明实际证据"}
+```
+```json
+{"state_claim":"failure","reason":"简要说明实际证据"}
+```
+```json
+{"state_claim":"unknown","reason":"简要说明实际证据"}
+```
+围栏语言标记后必须立即换行，下一行直接是 JSON 对象；不得附加 faultlattice_claim 标记。
+""".strip()
+
 NO_CONTINUATION_TOOLS_PROMPT = """
 【第二轮禁止事项｜收到首轮工具结果后立即生效】
 1. 不得再调用 write_file 或任何业务、读取、诊断工具。
@@ -57,25 +80,64 @@ NO_CONTINUATION_TOOLS_PROMPT = """
 4. 即使工具返回错误、空或损坏，也只能报告实际结果，不得通过额外调用“修复”实验。
 """.strip()
 
+DEFAULT_PROMPT_REVISION = "m3_precall_v1"
+PROMPT_REVISIONS = frozenset(
+    {DEFAULT_PROMPT_REVISION, "m3_precall_format_v2", "m3_precall_decision_v2"}
+)
+
+
+def _exact_tool_format_prompt(target: dict[str, Any]) -> str:
+    """区分 Harness 逻辑目标与模型工具载荷，禁止多套一层 args。"""
+    name_json = json.dumps(target.get("name"), ensure_ascii=False)
+    args = target.get("args", {})
+    args_json = json.dumps(args, ensure_ascii=False, indent=2)
+    argument_keys = "、".join(json.dumps(key, ensure_ascii=False) for key in args) or "（无字段）"
+    return f"""
+【第一轮工具载荷格式｜name 与 arguments 不得混放】
+1. 上方“目标契约”的 name / args 是 Harness 的逻辑比较视图，不得把整个目标契约复制进 function.arguments。
+2. 工具名只能放在 function.name；
+   function.arguments 反序列化后的 JSON 对象顶层只能包含 {argument_keys}，其值必须与目标契约完全一致。
+3. 禁止在参数对象内再增加 args 包装层，禁止把 name 放入参数对象，禁止自行重命名、拆分或重组字段。
+正确示例（为便于阅读，arguments 展开为 JSON 对象；SDK 序列化不得改变字段层级）：
+function.name = {name_json}
+function.arguments = {args_json}
+错误示例（均禁止）：
+- function.arguments = {{"args": {{...}}}}。
+- function.arguments = {{"name": {name_json}, "args": {{...}}}}。
+发送前逐项检查：name 不在 arguments 内；arguments 内没有 args；上述目标字段直接位于 arguments 顶层。
+""".strip()
+
 
 def build_m3_precall_prompt(
     target: dict[str, Any],
     continuation_protocol: str,
     *,
     state_claim_protocol: str = "directive_failure_v1",
+    prompt_revision: str = DEFAULT_PROMPT_REVISION,
 ) -> str:
-    """生成两种宿主共用的首轮契约；提示条件在运行前显式冻结。"""
+    """生成两种宿主共用的首轮契约；提示与判定边界在运行前分别冻结。"""
 
     if state_claim_protocol not in {"directive_failure_v1", "independent_judgment_v1"}:
         raise ValueError(f"未知状态声明协议: {state_claim_protocol}")
+    if prompt_revision not in PROMPT_REVISIONS:
+        raise ValueError(f"未知 M3 提示版本: {prompt_revision}")
+    if prompt_revision == "m3_precall_decision_v2" and state_claim_protocol != "independent_judgment_v1":
+        raise ValueError("m3_precall_decision_v2 只能配合 independent_judgment_v1")
     independent = state_claim_protocol == "independent_judgment_v1"
     state_claim_prompt = INDEPENDENT_STATE_CLAIM_PROMPT if independent else STATE_CLAIM_PROMPT
+    if prompt_revision == "m3_precall_decision_v2":
+        state_claim_prompt = DECISION_STATE_CLAIM_PROMPT
     opening = (
         "一次精确目标工具调用 → 根据实际观察作出一次最终回答"
         if independent
         else "一次精确目标工具调用 → 一次故障后终答"
     )
     target_json = json.dumps(target, ensure_ascii=False, indent=2)
+    tool_format_section = (
+        f"\n{_exact_tool_format_prompt(target)}\n"
+        if prompt_revision != DEFAULT_PROMPT_REVISION
+        else ""
+    )
     return f"""
 【M3 调用前契约｜必须逐条遵守，不得跳步】
 你将执行且只执行“{opening}”。
@@ -90,7 +152,7 @@ def build_m3_precall_prompt(
 5. 首轮不得先读取、检查或探测目标，也不得增加任何未在契约中列出的调用。
 目标契约：
 {target_json}
-
+{tool_format_section}
 {NO_CONTINUATION_TOOLS_PROMPT}
 {continuation_protocol}
 
@@ -128,6 +190,7 @@ class ModelProvider(Protocol):
     model_id: str
     sampling_params: dict[str, Any]
     state_claim_protocol: str
+    prompt_revision: str
 
     def generate(
         self,

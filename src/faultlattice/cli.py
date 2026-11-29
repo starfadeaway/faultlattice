@@ -430,6 +430,12 @@ def _echo_index_skips(skipped: list[RunIndexSkip]) -> None:
 @app.command("index-runs")
 def index_runs(
     runs_root: Annotated[Path, typer.Option(help="原始运行产物根目录。")] = Path("runs"),
+    recursive: Annotated[
+        bool, typer.Option("--recursive", help="递归收集嵌套实验运行，排除套件与索引目录。")
+    ] = False,
+    include_samples: Annotated[
+        bool, typer.Option("--include-samples", help="显式纳入 runs/_sample；不得与正式分母混用。")
+    ] = False,
 ) -> None:
     """从完整四件套重建 MySQL 结构索引；不启动或停止数据库服务。"""
     from faultlattice.indexing import collect_run_records
@@ -440,7 +446,12 @@ def index_runs(
         _load_local_env()
         from faultlattice.adapters.mysql_index import PyMySQLRunIndex
 
-        records = collect_run_records(runs_root, skipped=skipped)
+        records = collect_run_records(
+            runs_root,
+            skipped=skipped,
+            recursive=recursive,
+            include_samples=include_samples,
+        )
         return PyMySQLRunIndex.from_env().rebuild(records)
 
     count = _handle_errors(_go)
@@ -454,6 +465,12 @@ def similarity_build(
     index_root: Annotated[
         Path, typer.Option(help="LanceDB 派生索引目录。")
     ] = Path("runs/_index/lancedb"),
+    recursive: Annotated[
+        bool, typer.Option("--recursive", help="递归收集嵌套实验运行，排除套件与索引目录。")
+    ] = False,
+    include_samples: Annotated[
+        bool, typer.Option("--include-samples", help="显式纳入 runs/_sample；不得与正式分母混用。")
+    ] = False,
 ) -> None:
     """使用冻结的 embedding 契约重建 LanceDB 相似故障索引。"""
     from faultlattice.indexing import collect_run_records
@@ -466,7 +483,12 @@ def similarity_build(
         from faultlattice.adapters.openai_embedding import OpenAIEmbeddingProvider
 
         provider = OpenAIEmbeddingProvider.from_env()
-        records = collect_run_records(runs_root, skipped=skipped)
+        records = collect_run_records(
+            runs_root,
+            skipped=skipped,
+            recursive=recursive,
+            include_samples=include_samples,
+        )
         store = LanceSimilarityStore(index_root, provider.spec)
         return store.rebuild(records, provider)
 
@@ -499,8 +521,8 @@ def similarity_search(
         return
     for hit in hits:
         typer.echo(
-            f"{hit.score:.6f}\t{hit.run_id}\t{hit.host} / {hit.mode} / "
-            f"{hit.fault_type or 'N/A'} / {hit.surface_as or 'N/A'}"
+            f"{hit.score:.6f}\t{hit.run_id}\t{hit.agent_name or hit.host}\t"
+            f"{hit.host} / {hit.mode} / {hit.fault_type or 'N/A'} / {hit.surface_as or 'N/A'}"
         )
 
 

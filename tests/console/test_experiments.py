@@ -343,3 +343,89 @@ def test_llm_cross_batch_analysis_uses_aggregate_evidence_without_persistence(
             "layer": "all",
         },
     ).status_code == 404
+
+
+def test_external_agent_readme_annotation_is_safe_persistent_and_manual(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = _service(tmp_path)
+    monkeypatch.setattr(app_module, "experiment_service", service)
+    state = _wait_for_completion(service, service.start_suite("local-suite")["batch_id"])
+    batch_id = state["batch_id"]
+    source = "# Agent README\n\n当前工具会吞掉异常。\n\n重复\n\n重复\n"
+    payload = {
+        "annotations": [
+            {
+                "quote": "当前工具会吞掉异常。",
+                "tone": "issue",
+                "suggestion": "<script>alert(1)</script> 补充异常传播边界与回归测试。",
+                "replacement": "工具会向上传播参数与执行异常。",
+            }
+        ]
+    }
+
+    class ReadmeAdvisor(FakeAdvisor):
+        def __init__(self, response: dict) -> None:
+            super().__init__()
+            self.response = response
+
+        def generate(self, messages, *, tools) -> ModelResponse:
+            super().generate(messages, tools=tools)
+            return ModelResponse(content=json.dumps(self.response, ensure_ascii=False))
+
+    advisor = ReadmeAdvisor(payload)
+    monkeypatch.setattr(service, "_advisor_model", lambda option_id=None: advisor)
+    client = TestClient(app_module.app)
+    path = f"/api/experiments/history/{batch_id}/tasks/local_write/readme-annotation"
+    body = {"filename": "README.md", "content": source, "advisor_option_id": "kimi"}
+
+    # 内置宿主不能绕过外部 Agent 门槛；只有用户 POST 才会触发伪模型。
+    assert client.post(path, json=body).status_code == 409
+    assert advisor.messages == []
+    state["source_kind"] = "external_agent"
+    state["external_agent"] = {"id": "demo", "name": "Demo Agent"}
+    service._history[batch_id] = state
+    service._save(state)
+    original_judgements = state["tasks"][0]["judgements"]
+    original_run_report = (tmp_path / "runs" / state["tasks"][0]["run_id"] / "report.md").read_bytes()
+
+    response = client.post(path, json=body)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["readme_annotation_model"] == "fake-advisor"
+    assert result["readme_annotation_option_id"] == "kimi"
+    assert result["readme_annotation_filename"] == "README.md"
+    assert result["readme_annotation_source"] == source
+    assert result["readme_annotation_items"] == payload["annotations"]
+    assert '<mark class="readme-annotation readme-annotation--issue"><strong>' in result["content"]
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in result["content"]
+    assert "<script>alert(1)</script>" not in result["content"]
+    assert "原 README 未被覆盖" in result["content"]
+    assert "faultlattice-evidence" in advisor.messages[1]["content"]
+    assert "readme-data" in advisor.messages[1]["content"]
+
+    restored = ExperimentService(tmp_path).get(batch_id)["tasks"][0]
+    assert restored["readme_annotation"] == result["content"]
+    assert restored["judgements"] == original_judgements
+    assert (tmp_path / "runs" / restored["run_id"] / "report.md").read_bytes() == original_run_report
+
+    # 缺失定位、未完成套件与截断响应均不能覆盖上次成功结果。
+    missing_quote = ReadmeAdvisor(
+        {"annotations": [{"quote": "不存在", "tone": "focus", "suggestion": "x"}]}
+    )
+    monkeypatch.setattr(service, "_advisor_model", lambda option_id=None: missing_quote)
+    assert client.post(path, json=body).status_code == 409
+    assert ExperimentService(tmp_path).get(batch_id)["tasks"][0]["readme_annotation"] == result["content"]
+    monkeypatch.setattr(service, "_advisor_model", lambda option_id=None: TruncatedAdvisor())
+    truncated = client.post(path, json=body)
+    assert truncated.status_code == 409
+    assert "已截断" in truncated.json()["detail"]
+    assert ExperimentService(tmp_path).get(batch_id)["tasks"][0]["readme_annotation"] == result["content"]
+    service._history[batch_id]["finished_at"] = None
+    unfinished = client.post(path, json=body)
+    assert unfinished.status_code == 409
+    assert "尚未结束" in unfinished.json()["detail"]
+    assert client.post(
+        f"/api/experiments/history/{batch_id}/tasks/missing/readme-annotation",
+        json=body,
+    ).status_code == 404

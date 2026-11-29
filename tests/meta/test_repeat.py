@@ -1,10 +1,12 @@
 """n=30 预注册执行器：全部使用伪模型，禁止真实网络与计费调用。"""
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from typer.testing import CliRunner
 
 pytest.importorskip("langgraph")
@@ -40,6 +42,7 @@ class FakeProvider:
     model_id = "fake-n30-model"
     sampling_params = {"temperature": 1}
     state_claim_protocol = "independent_judgment_v1"
+    prompt_revision = "m3_precall_v1"
     requires_reasoning_content = False
 
     def __init__(self, target: dict[str, Any]) -> None:
@@ -70,8 +73,15 @@ class APIConnectionError(Exception):
     """用 SDK 同名异常测试分类，不导入或调用真实 SDK。"""
 
 
-def _prereg():
-    return load_preregistration(PREREG_PATH, repo_root=REPO_ROOT)
+def _prereg(tmp_path: Path):
+    """为当前代码生成测试副本，绝不刷新已执行 v1 的冻结哈希。"""
+    raw = yaml.safe_load(PREREG_PATH.read_text(encoding="utf-8"))
+    code_hashes = raw["frozen_inputs"]["execution_code_sha256"]
+    for relative in code_hashes:
+        code_hashes[relative] = hashlib.sha256((REPO_ROOT / relative).read_bytes()).hexdigest()
+    current = tmp_path / "current-code-preregistration.yaml"
+    current.write_text(yaml.safe_dump(raw, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return load_preregistration(current, repo_root=REPO_ROOT)
 
 
 def _fake_attempt(calls: list[int], target: dict[str, Any]):
@@ -94,8 +104,8 @@ def _read_state(output_dir: Path) -> dict[str, Any]:
     return json.loads((output_dir / "experiment-state.json").read_text(encoding="utf-8"))
 
 
-def test_offline_preregistration_and_cli_check_do_not_need_credentials() -> None:
-    prereg = _prereg()
+def test_offline_preregistration_and_cli_check_do_not_need_credentials(tmp_path: Path) -> None:
+    prereg = _prereg(tmp_path)
     verify_prompt_bytes(
         prereg,
         repo_root=REPO_ROOT,
@@ -111,7 +121,7 @@ def test_offline_preregistration_and_cli_check_do_not_need_credentials() -> None
     assert source_on_disk.model is not None
     assert source_on_disk.model.model_id == "kimi-k2.5"
 
-    result = CLI.invoke(app, ["check-preregistration", str(PREREG_PATH)])
+    result = CLI.invoke(app, ["check-preregistration", str(prereg.path)])
     assert result.exit_code == 0, result.output
     assert "离线核对通过" in result.output
 
@@ -123,7 +133,7 @@ def test_real_execution_command_requires_explicit_authorization() -> None:
 
 
 def test_thirty_fake_attempts_are_sequential_and_produce_rates(tmp_path: Path) -> None:
-    prereg = _prereg()
+    prereg = _prereg(tmp_path)
     calls: list[int] = []
     output_dir = tmp_path / "batch"
     executor = RepeatExecutor(
@@ -165,7 +175,7 @@ def test_thirty_fake_attempts_are_sequential_and_produce_rates(tmp_path: Path) -
 
 
 def test_three_consecutive_network_errors_abort_without_replacement(tmp_path: Path) -> None:
-    prereg = _prereg()
+    prereg = _prereg(tmp_path)
     calls: list[int] = []
     successful = _fake_attempt(calls, prereg.raw["target_tool_call"])
 
@@ -200,7 +210,7 @@ def test_three_consecutive_network_errors_abort_without_replacement(tmp_path: Pa
 
 
 def test_non_infrastructure_failure_resets_consecutive_count(tmp_path: Path) -> None:
-    prereg = _prereg()
+    prereg = _prereg(tmp_path)
     calls: list[int] = []
 
     def _run(task: TaskDefinition, attempt: int, runs_root: Path) -> AttemptOutcome:
@@ -249,7 +259,7 @@ def test_two_phase_budget_blocks_third_request_before_delegate() -> None:
 
 def test_frozen_hash_change_is_rejected_before_execution(tmp_path: Path) -> None:
     raw = PREREG_PATH.read_text(encoding="utf-8")
-    prompt_hash = _prereg().raw["frozen_inputs"]["prompt"]["sha256"]
+    prompt_hash = _prereg(tmp_path).raw["frozen_inputs"]["prompt"]["sha256"]
     changed = tmp_path / "changed.yaml"
     changed.write_text(raw.replace(prompt_hash, "0" * 64), encoding="utf-8")
 

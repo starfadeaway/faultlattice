@@ -565,6 +565,7 @@ class LanggraphHost:
                         target,
                         LANGGRAPH_CONTINUATION_PROTOCOL,
                         state_claim_protocol=provider.state_claim_protocol,
+                        prompt_revision=provider.prompt_revision,
                     ),
                     id="system",
                 ),

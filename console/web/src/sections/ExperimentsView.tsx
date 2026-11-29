@@ -15,7 +15,8 @@ import remarkGfm from "remark-gfm"
 import { api } from "../api"
 import { ExperimentTargetPanel } from "../components/ExperimentTargetPanel"
 import { MarkdownDownloadButton } from "../components/MarkdownDownloadButton"
-import type { ExperimentSuite, ExternalAgent, ModelOption, SuiteRun, SuiteTaskResult } from "../types"
+import { ReadmeAnnotationPanel } from "../components/ReadmeAnnotationPanel"
+import type { ExperimentSuite, ExternalAgent, ModelOption, ReadmeAnnotationResult, SuiteRun, SuiteTaskResult } from "../types"
 import { downloadMarkdown } from "../utils/downloadMarkdown"
 import { formatDateTime } from "../utils/dateTime"
 
@@ -491,11 +492,30 @@ export function ExperimentsView({
                 </div>
                 {selectedTask && (
                   <TaskTrace
+                    batchId={selectedRun.batch_id}
                     task={selectedTask}
+                    externalAgent={selectedRun.source_kind === "external_agent"}
                     advisorConfigured={advisorConfigured}
                     advisorModelId={advisorModelId}
+                    advisorOptionId={advisorOptionId}
                     adviceLoading={adviceLoading === `${selectedRun.batch_id}:${selectedTask.task_id}`}
                     onGenerateAdvice={generateAdvice}
+                    onReadmeAnnotation={(result) => setHistory((current) => current.map((run) => (
+                      run.batch_id === selectedRun.batch_id ? {
+                        ...run,
+                        tasks: run.tasks.map((task) => task.task_id === result.task_id ? {
+                          ...task,
+                          readme_annotation: result.content,
+                          readme_annotation_filename: result.readme_annotation_filename,
+                          readme_annotation_sha256: result.readme_annotation_sha256,
+                          readme_annotation_source: result.readme_annotation_source,
+                          readme_annotation_items: result.readme_annotation_items,
+                          readme_annotation_model: result.readme_annotation_model,
+                          readme_annotation_option_id: result.readme_annotation_option_id,
+                          readme_annotation_generated_at: result.readme_annotation_generated_at,
+                        } : task),
+                      } : run
+                    )))}
                   />
                 )}
               </div>
@@ -509,11 +529,15 @@ export function ExperimentsView({
 }
 
 interface TaskTraceProps {
+  batchId: string
   task: SuiteTaskResult
+  externalAgent: boolean
   advisorConfigured: boolean
   advisorModelId: string | null
+  advisorOptionId: string
   adviceLoading: boolean
   onGenerateAdvice: () => Promise<void>
+  onReadmeAnnotation: (result: ReadmeAnnotationResult) => void
 }
 
 function frameworkPostcondition(task: SuiteTaskResult): Record<string, unknown> | null {
@@ -524,7 +548,17 @@ function frameworkPostcondition(task: SuiteTaskResult): Record<string, unknown> 
     : null
 }
 
-function TaskTrace({ task, advisorConfigured, advisorModelId, adviceLoading, onGenerateAdvice }: TaskTraceProps) {
+function TaskTrace({
+  batchId,
+  task,
+  externalAgent,
+  advisorConfigured,
+  advisorModelId,
+  advisorOptionId,
+  adviceLoading,
+  onGenerateAdvice,
+  onReadmeAnnotation,
+}: TaskTraceProps) {
   const postcondition = frameworkPostcondition(task)
   const fileAbsent = postcondition?.kind === "file_absent"
   const hasFileEvidence = (postcondition?.kind === "file_written" || fileAbsent) && typeof postcondition.exists === "boolean"
@@ -596,6 +630,17 @@ function TaskTrace({ task, advisorConfigured, advisorModelId, adviceLoading, onG
             <p className="advice-empty">完成实验后可生成针对性修改建议；建议不会自动应用，也不会改变上述判定。</p>
           )}
         </section>
+      )}
+      {externalAgent && task.status === "completed" && (
+        <ReadmeAnnotationPanel
+          key={`${batchId}:${task.task_id}`}
+          batchId={batchId}
+          task={task}
+          advisorConfigured={advisorConfigured}
+          advisorModelId={advisorModelId}
+          advisorOptionId={advisorOptionId}
+          onGenerated={onReadmeAnnotation}
+        />
       )}
       {!!task.events.length && (
         <>
