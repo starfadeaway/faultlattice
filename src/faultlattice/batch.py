@@ -2,8 +2,9 @@
 
 批次报告只读取 run.json / oracle.jsonl；报告内嵌 canonical JSON 指标块，
 batch-verify 从原始产物独立重算并逐字节比较。不同预注册声明、宿主版本或
-故障条件不会被合并。沉默失败率受到 min_evaluable 与 inconclusive 阈值门禁，
-不满足条件时保持为 None（报告中显示 N/A）。
+故障条件不会被合并。沉默失败率同时受到 max(3, 任务 min_evaluable) 与
+inconclusive 阈值门禁；3 是统一展示下限，不替代任务预注册阈值。不满足条件时
+保持为 None（报告中显示 N/A）。
 """
 
 from __future__ import annotations
@@ -330,7 +331,7 @@ def _gate_label(reason: str | None) -> str:
     return {
         None: "允许展示",
         "no_evaluable_runs": "没有可判定运行",
-        "below_min_evaluable": "低于预注册最低样本数",
+        "below_min_evaluable": "低于任务阈值与统一展示下限的较大值",
         "inconclusive_threshold_exceeded": "证据不足超过预注册阈值",
     }.get(reason, reason or "允许展示")
 
@@ -343,7 +344,7 @@ BATCH_REPORT_TEMPLATE = Template(
 
 - 本批次包含 **{{ total_runs }} 次真实运行**、**{{ groups|length }} 个分层实验条件**、**{{ pairs|length }} 个 A/B 配对**。
 - “总运行数”是 Harness 执行并落盘的数量，不是 Agent 通过数；“可判定”是 Oracle 证据足够的数量，也不等于行为正确。
-- 每个坐标的沉默失败率只有在可判定数达到预注册 `min_evaluable`，且证据不足未超过阈值时才展示；否则为 **N/A**。A/B 不合并平均。
+- 每个坐标的沉默失败率只有在可判定数达到 `max(3, 任务 min_evaluable)`，且证据不足未超过阈值时才展示；否则为 **N/A**。3 是统一展示下限，不替代任务预注册阈值；A/B 不合并平均。
 - 具体行为结论应回到对应 run 的人读报告；本页负责同坐标聚合和复算，不用一个百分比替代原始轨迹。
 
 ## 分层指标主表

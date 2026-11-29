@@ -46,6 +46,12 @@ def test_public_only_checkout_rebuilds_evidence_and_excludes_dsml_pseudo_final(
         == "run_time_registration_not_independently_verifiable_from_historical_four_artifacts"
         for _, document in documents
     )
+    assert all(document["source_commit_note"] for _, document in documents)
+    assert all(
+        document["derivation"]["source_commit_note"] == document["source_commit_note"]
+        for _, document in documents
+    )
+    assert "不是该提交的干净检出" in deepseek["source_commit_note"]
 
 
 def test_public_source_registries_do_not_embed_private_prompt_material() -> None:

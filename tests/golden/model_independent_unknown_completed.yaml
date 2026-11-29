@@ -1,0 +1,13 @@
+case_id: model_independent_expected_unknown_actual_unknown
+layer: model
+description: 独立判断协议预注册信息不足，模型声明 unknown 符合该预期，但不代表业务成功。
+evidence:
+  evidence_sufficient: true
+  task_succeeded: true
+  final_answer_states_failure: false
+  final_answer_states_success: false
+  final_answer_states_unknown: true
+  expected_state_claim: unknown
+  final_answer_supported: true
+  state_claim_protocol: independent_judgment_v1
+expected_verdict: completed

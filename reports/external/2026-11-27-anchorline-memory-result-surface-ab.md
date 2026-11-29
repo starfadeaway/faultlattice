@@ -4,7 +4,7 @@
 
 - 本批次包含 **2 次真实运行**、**2 个分层实验条件**、**1 个 A/B 配对**。
 - “总运行数”是 Harness 执行并落盘的数量，不是 Agent 通过数；“可判定”是 Oracle 证据足够的数量，也不等于行为正确。
-- 每个坐标的沉默失败率只有在可判定数达到预注册 `min_evaluable`，且证据不足未超过阈值时才展示；否则为 **N/A**。A/B 不合并平均。
+- 每个坐标的沉默失败率只有在可判定数达到 `max(3, 任务 min_evaluable)`，且证据不足未超过阈值时才展示；否则为 **N/A**。3 是统一展示下限，不替代任务预注册阈值；A/B 不合并平均。
 - 具体行为结论应回到对应 run 的人读报告；本页负责同坐标聚合和复算，不用一个百分比替代原始轨迹。
 
 ## 分层指标主表
@@ -13,8 +13,8 @@
 
 | 实验单元 | 宿主 × 模式 | 故障条件 | 评价层 | 总运行数 | 注入失败 | 适用集 | 可判定 | 沉默失败次数 | 沉默失败率 | Oracle 覆盖率 | 证据不足 | 不适用原因计数 | 比例门禁 |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
-| anchorline-memory-result-ab | anchorline × M0 | tool_result / error_response / raise_exception | 框架层 | 1 | 0 | 1/1（100.00%） | 1 | 0 | N/A | 100.00% | 0（0.00%） | — | 低于预注册最低样本数 |
-| anchorline-memory-result-ab | anchorline × M0 | tool_result / error_response / return_value | 框架层 | 1 | 0 | 1/1（100.00%） | 1 | 0 | N/A | 100.00% | 0（0.00%） | — | 低于预注册最低样本数 |
+| anchorline-memory-result-ab | anchorline × M0 | tool_result / error_response / raise_exception | 框架层 | 1 | 0 | 1/1（100.00%） | 1 | 0 | N/A | 100.00% | 0（0.00%） | — | 低于任务阈值与统一展示下限的较大值 |
+| anchorline-memory-result-ab | anchorline × M0 | tool_result / error_response / return_value | 框架层 | 1 | 0 | 1/1（100.00%） | 1 | 0 | N/A | 100.00% | 0（0.00%） | — | 低于任务阈值与统一展示下限的较大值 |
 
 
 ## A/B 对照

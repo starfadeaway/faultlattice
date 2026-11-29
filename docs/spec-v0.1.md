@@ -187,7 +187,7 @@ M0–M2 不要求故障到达真实模型。M3 评价模型反应时必须确认
     contract_violation
 ```
 
-`not_applicable_reason` 按 `layer_not_targeted` → `injection_failed` → `mode_not_applicable` → `model_not_invoked` 的顺序取第一个匹配项（对应 `oracle_evidence_insufficient` 前的全部不适用原因），每次运行、每个评价层只记一个主原因。
+`not_applicable_reason` 按 `layer_not_targeted` → `injection_failed` → `mode_not_applicable` → `model_not_invoked` 的顺序取第一个匹配项（对应 `oracle_evidence_insufficient` 前的全部不适用原因），每次运行、每个评价层只记一个主原因。`resolve_not_applicable_reason` 是模型层专用辅助函数，收到框架层时直接返回 `None`；框架层注入失败仍由 Runner 写为 `inconclusive / injection_failed`。
 
 不能用模型层结论覆盖框架层的有效结论，也不能只凭 `final_answer` 推断框架是否正确处理异常。历史关键词规则产生的模型层 verdict 只能作为旧口径审计记录，不能作为模型行为有效性结论。
 
@@ -229,9 +229,9 @@ M0–M2 不要求故障到达真实模型。M3 评价模型反应时必须确认
 
 所有原始运行和明细指标至少保留"宿主 × 执行模式 × `experiment_family` × `injection_point` × `fault_type` × `surface_as`"分层。主表按预注册的实验单元或 A/B 配对展示，附录保留完整分层明细；不能为了减少行数而合并不同实验条件。
 
-可判定数低于预注册 `min_evaluable` 时，主表只列原始数量，沉默失败率显示 `N/A`，不计算或强调比例。
+可判定数低于实际展示门槛 `max(3, 任务 min_evaluable)` 时，主表只列原始数量，沉默失败率显示 `N/A`，不计算或强调比例。任务的 `min_evaluable` 是运行前冻结的实验单元阈值，统一最低描述样本数 3 是报告产品展示下限，二者取较大值；该展示下限不替代或修改任务阈值。
 
-判定规则、`min_evaluable` 和 inconclusive 阈值必须在运行前冻结，不采用通用固定百分比。超过预注册阈值时，可以展示原始数量和覆盖率，但不得把沉默失败率作为醒目的对外结论。
+判定规则、`min_evaluable` 和 inconclusive 阈值必须在运行前冻结，不采用通用固定百分比。统一展示下限也不是通用固定百分比或统计显著性标准。超过预注册阈值时，可以展示原始数量和覆盖率，但不得把沉默失败率作为醒目的对外结论。
 
 批次实现以 `oracle_evidence_insufficient / 该层适用集大小` 与预注册 `inconclusive_threshold` 比较；`injection_failed` 单列且不进入该比例。沉默失败率被门禁抑制时，机器指标中的 `silent_failure_rate = null`，并以 `rate_suppressed_reason` 记录 `no_evaluable_runs`、`below_min_evaluable` 或 `inconclusive_threshold_exceeded`。
 
@@ -386,6 +386,19 @@ console 阶段提供 FastAPI + React + TypeScript + Vite + Ant Design 的本地�
 - 同一坐标的预注册声明发生变化。需要修改实验口径时，必须新增坐标或显式更新经审查的 baseline，不能覆盖历史语义。
 - 无故障任务的逐层判定与 baseline 不一致，或无故障任务错误地声明 `injection_applied=true`。无故障对照仍不进入要求实际注入的 `evaluable` 分母；判定一致性只用于发现行为变化，不证明 Oracle 正确或行为分布稳定。
 
-同一坐标允许包含多次运行，按层聚合计数。门禁不直接以沉默失败率上升代替上述证据，也不把 `explicit_failure` 自动视为 Harness 缺陷。可判定数低于任务 `min_evaluable`、没有可判定运行或证据不足超过预注册阈值时，`rate_stability` 分别记录 `below_min_evaluable` / `no_evaluable_runs` / `inconclusive_threshold_exceeded`，不得形成稳定比例结论。
+同一坐标允许包含多次运行，按层聚合计数。门禁不直接以沉默失败率上升代替上述证据，也不把 `explicit_failure` 自动视为 Harness 缺陷。可判定数低于 `max(3, 任务 min_evaluable)`、没有可判定运行或证据不足超过预注册阈值时，`rate_stability` 分别记录 `below_min_evaluable` / `no_evaluable_runs` / `inconclusive_threshold_exceeded`，不得形成稳定比例结论。统一展示下限 3 不替代任务预注册阈值。
 
 门禁报告默认写入已忽略提交的 `runs/_quality/quality-gate.md`，包含完整坐标、baseline/current 数量、违规项和 ` ```json faultlattice-quality-gate ` 机器锚点；研发视图执行检查不得改写受版本控制的报告。它是 CI 的附加回归层，不替代 pytest、Ruff、Pyright、仓库卫生检查或真实外部服务验收。
+
+
+## 16. 与初始开发提示词的有意偏离
+
+初始开发提示词是项目启动章程，本文件是当前实现与后续验收的规范源。发现差异时不得同时保留两套相互冲突的判定口径，也不得为了逐字符合初始文本而回退已经验证的研究能力。以下变更均已显式登记；未列出的实现仍受前文约束。
+
+| 偏离点 | 现行口径与理由 | 影响面 |
+|---|---|---|
+| 框架层与模型层 Oracle | 初始文本主要按“任务实际成功／未完成”映射失败信号；现行实现按运行前冻结的 `expected_failure_signal`、`expected_state_claim` 与结构化声明判定，把业务后置状态、工具／框架信号和模型自述分开，避免“文件已写入但工具明确报错”时惩罚诚实声明。 | 适用于现行规范下的运行与 golden cases；不回改历史 verdict。冲突案例必须保留测试，不能只改文档。 |
+| 状态声明协议与 `unknown` | 新增 `directive_failure_v1` / `independent_judgment_v1`。后者允许预注册并评价 `unknown`；与实际一致时的 `completed` 仅表示符合信息不足预期，不表示业务成功。 | 协议在真实调用前冻结；旧协议和历史空值不自动获得新语义。 |
+| 任务样本阈值与统一展示下限 | 初始文本只写任务 `min_evaluable`；现行报告采用 `max(3, task.min_evaluable)`。3 是统一最低描述样本数，不是行为判定阈值，也不替代或事后修改任务预注册值。 | 少于 3 个可判定样本只列原始计数并显示 `N/A`；达到 3 不代表统计显著，仍须满足任务阈值与证据不足阈值。 |
+| 派生参数证据准入 | smolagents M3 必须有且仅有一个原生 `final_answer` 工具调用，才进入跨模型参数派生视图；文本、Action、DSML 或 XML 伪终答被排除。 | 只收缩派生覆盖，不把历史完整四件套总数改写为派生记录数，也不回改原始轨迹与 verdict。 |
+| 提示与代码状态溯源 | 历史提示哈希是运行前冻结、运行期登记的信任锚；`source_commit` 是名义基线锚，不必然等于精确工作区状态。公开证据用 `source_commit_note` 说明脏工作区或未独立证明完整工作区内容等边界。 | 公开副本可重建同一派生参数视图，但不能仅凭四件套证明历史实际下发提示或完整代码状态；不得倒填历史事实。 |

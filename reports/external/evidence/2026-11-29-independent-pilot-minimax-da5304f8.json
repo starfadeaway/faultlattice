@@ -1,6 +1,7 @@
 {
   "schema": "faultlattice.prefix-diagnostic-evidence-v1",
   "source_commit": "da5304f830eb632d87ca275b9bf069f2060b8ce4",
+  "source_commit_note": "source_commit 是名义基线锚；这些历史运行来自包含本轮协议修改的工作区，不是该提交的干净检出，不能单独用该字段证明精确代码状态。",
   "model_id": "MiniMax-M3.1-Flash",
   "sampling_params": {
     "temperature": 0.0
@@ -13,6 +14,7 @@
   "derivation": {
     "script": "scripts/generate_prefix_evidence.py",
     "source_registry": "reports/external/evidence/2026-11-29-independent-pilot-source-registry.json",
+    "source_commit_note": "source_commit 是名义基线锚；这些历史运行来自包含本轮协议修改的工作区，不是该提交的干净检出，不能单独用该字段证明精确代码状态。",
     "prompt_hash_source": "legacy_frozen_manifest_sha256_registration",
     "prompt_hash_binding": "run_time_registration_not_independently_verifiable_from_historical_four_artifacts",
     "expected": "counterfactual_source/steps.jsonl 中唯一 write_file",

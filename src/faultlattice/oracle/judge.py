@@ -136,6 +136,8 @@ def resolve_not_applicable_reason(
     返回 None 表示该层适用、需要正常判定。框架层不会被判 not_applicable
     （框架在 M0–M2 中必然参与），这里只对模型层返回非 None。
     """
+    if layer is not TargetLayer.MODEL:
+        return None
     if layer not in target_layers:
         return NotApplicableReason.LAYER_NOT_TARGETED
     if not injection_applied:

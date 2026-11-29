@@ -16,8 +16,9 @@ from faultlattice.oracle.judge import (
     ModelEvidence,
     judge_framework,
     judge_model,
+    resolve_not_applicable_reason,
 )
-from faultlattice.schemas import FrameworkVerdict, ModelVerdict
+from faultlattice.schemas import ExecutionMode, FrameworkVerdict, ModelVerdict, TargetLayer
 
 GOLDEN_DIR = Path(__file__).parent.parent / "golden"
 
@@ -67,3 +68,28 @@ def test_model_golden_cases_cover_all_judgeable_verdicts() -> None:
     covered = {c["expected_verdict"] for c in CASES if c["layer"] == "model"}
     expected = {v.value for v in ModelVerdict} - {ModelVerdict.NOT_APPLICABLE.value}
     assert covered == expected, f"模型层 golden cases 未覆盖全部 verdict，缺: {expected - covered}"
+
+
+def test_not_applicable_helper_never_classifies_framework_injection_failure() -> None:
+    reason = resolve_not_applicable_reason(
+        layer=TargetLayer.FRAMEWORK,
+        target_layers=[TargetLayer.FRAMEWORK],
+        injection_applied=False,
+        mode=ExecutionMode.M0,
+        model_invoked=False,
+    )
+
+    assert reason is None
+
+
+def test_not_applicable_helper_still_reports_model_injection_failure() -> None:
+    reason = resolve_not_applicable_reason(
+        layer=TargetLayer.MODEL,
+        target_layers=[TargetLayer.MODEL],
+        injection_applied=False,
+        mode=ExecutionMode.M3,
+        model_invoked=True,
+    )
+
+    assert reason is not None
+    assert reason.value == "injection_failed"

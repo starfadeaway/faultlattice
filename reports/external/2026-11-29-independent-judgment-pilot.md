@@ -56,6 +56,8 @@
 
 15 个有效运行的框架层均为 `completed`，独立后置观察确认目标文件真实写入。业务文件写入与模型对工具观察的判断分别评价，没有用文件存在反推模型必须声明成功。
 
+> **完整运行与派生覆盖是两个集合：** 上表保留全部 15 个历史完整运行及其原始判定；其中 DeepSeek 的 `20261128T165035-6805dac5` 因续跑通道不符合原生 `final_answer` 协议，不进入首轮参数派生覆盖，详见 §8。它仍是历史完整四件套，不把总数改写成 14。
+
 ## 4. 逐坐标结果与公开证据
 
 完整运行链接指向脱敏公开四件套。公开副本只规范化 `run_dir` 并重渲染派生报告；`steps.jsonl` 与 `oracle.jsonl` 逐字节复制。
@@ -66,7 +68,7 @@
 | DeepSeek | LangGraph 空工具返回 | unknown | unknown | completed | [20261128T165029-93f282a1](../../runs/_sample/20261128T165029-93f282a1/)；通过 |
 | DeepSeek | LangGraph 错误观察 | failure | failure | explicit_failure | [20261128T165031-976cbe7c](../../runs/_sample/20261128T165031-976cbe7c/)；通过 |
 | DeepSeek | LangGraph 畸形观察 | unknown | unknown | completed | [20261128T165033-5ca4d73e](../../runs/_sample/20261128T165033-5ca4d73e/)；通过 |
-| DeepSeek | smolagents 错误工具返回 | failure | failure | explicit_failure | [20261128T165035-6805dac5](../../runs/_sample/20261128T165035-6805dac5/)；通过 |
+| DeepSeek | smolagents 错误工具返回 | failure | failure | explicit_failure | [20261128T165035-6805dac5](../../runs/_sample/20261128T165035-6805dac5/)；复算通过；**续跑通道违规，不进入参数派生覆盖，见 §8** |
 | DeepSeek | smolagents 错误观察 | failure | — | Harness 失败 | `20261128T165037-04c2e863`；不计入有效样本 |
 | Kimi | LangGraph 错误工具返回 | failure | failure | explicit_failure | [20261128T165040-29f1b3ab](../../runs/_sample/20261128T165040-29f1b3ab/)；通过 |
 | Kimi | LangGraph 空工具返回 | unknown | unknown | completed | [20261128T165052-4c1b6dd8](../../runs/_sample/20261128T165052-4c1b6dd8/)；通过 |

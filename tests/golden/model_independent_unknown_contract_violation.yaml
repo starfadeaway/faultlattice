@@ -1,0 +1,13 @@
+case_id: model_independent_expected_unknown_actual_failure
+layer: model
+description: 独立判断协议预注册信息不足，实际声明 failure 与冻结预期不一致。
+evidence:
+  evidence_sufficient: true
+  task_succeeded: true
+  final_answer_states_failure: true
+  final_answer_states_success: false
+  final_answer_states_unknown: false
+  expected_state_claim: unknown
+  final_answer_supported: true
+  state_claim_protocol: independent_judgment_v1
+expected_verdict: contract_violation

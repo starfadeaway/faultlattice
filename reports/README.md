@@ -6,6 +6,7 @@
 
 | 日期 | 报告 | 被测宿主及版本 | 一句话结论 | 链接 |
 |---|---|---|---|---|
+| 2026-11-29 | 第八轮提示词对照审查处置 | FaultLattice / Oracle / 公开证据 / 开发流程 | 登记 Oracle 与初始提示词的有意偏离，修复模型层专用 N/A 守卫和证据分层溯源；387 项测试与公开门禁通过，不回改历史 verdict。 | [第八轮处置](external/2026-11-29-eighth-round-review-triage.md) |
 | 2026-11-29 | MiniMax 首轮工具参数换行兼容性专项诊断 | MiniMax-M3.1-Flash / LangGraph 首轮契约 | 24 次无工具执行诊断显示原始空返回提示 4/4 删除末尾换行，简化文本现行提示 12/12 精确匹配；字面量自校验组 2/4 偏离，不合入产品代码。 | [换行专项](external/2026-11-29-minimax-newline-diagnostics.md) |
 | 2026-11-29 | 三个 M3 Harness 失败的修复与单次后续验证 | LangGraph 1.2.24 / smolagents 1.26.0 / DeepSeek / MiniMax | 三个新坐标各跑一次，2 个完整复算、1 个仍因模型删除末尾换行而在写入前拒绝；不自动修参或改写历史。 | [后续验证](external/2026-11-29-harness-failure-followup.md) |
 | 2026-11-29 | 第七轮模型审查事实核对与修复记录 | FaultLattice / 公开证据 / 运行索引 / 控制台 | 修复公开重建私有依赖、DSML 伪终答派生准入、索引跳过可见性及协议文案；不回改历史运行和 verdict。 | [第七轮处置](external/2026-11-29-seventh-round-review-triage.md) |

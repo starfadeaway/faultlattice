@@ -4,8 +4,8 @@
 - verify 校验事件 Schema、新产物的原始文件哈希、metrics 块与完整正文，
   不读取生成报告时的内存中间态；
 - 报告正文用 Jinja2 渲染，数字全部来自 compute_metrics 的真实计算；
-- 可判定运行数为 0 或低于 min_evaluable 时，沉默失败率为 None，
-  渲染为 "N/A"，绝不写成 0%。
+- 可判定运行数为 0 或低于 max(3, 任务 min_evaluable) 时，沉默失败率为 None，
+  渲染为 "N/A"，绝不写成 0%；3 是统一展示下限，不替代任务预注册阈值。
 
 metrics 块格式：report.md 中一个 ```json faultlattice-metrics 围栏块，
 内容是 canonical JSON。verify 提取该块并与独立重算结果比较。

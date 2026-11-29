@@ -1,6 +1,7 @@
 {
   "schema": "faultlattice.prefix-diagnostic-source-registry-v1",
   "source_commit": "a5be19de4fe79e2596f9914363a601d46a7b0f6e",
+  "source_commit_note": "source_commit 是运行清单登记的名义基线锚；本登记未独立证明全部工作区内容，不能把该字段单独视为精确工作区状态或干净检出的证明。",
   "prompt_hash_source": "legacy_frozen_manifest_sha256_registration",
   "prompt_hash_binding": "run_time_registration_not_independently_verifiable_from_historical_four_artifacts",
   "source_note": "仅登记历史运行前冻结的公开坐标与提示哈希；不含提示正文、私有任务副本或本地路径。",

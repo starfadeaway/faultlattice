@@ -19,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from console.server.diagnostics import (  # noqa: E402
+from faultlattice.prefix_evidence import (  # noqa: E402
     EvidenceDocument,
     RequestEvidence,
     ToolCallEvidence,
@@ -163,6 +163,7 @@ def build_documents(root: Path) -> list[tuple[str, dict[str, Any]]]:
             key = (source_commit, run["versions"]["model_id"], stage_id, design, filename_stage)
             registry_metadata[key] = {
                 "source_registry": registry_path.as_posix(),
+                "source_commit_note": registry["source_commit_note"],
                 "prompt_hash_source": registry["prompt_hash_source"],
                 "prompt_hash_binding": registry["prompt_hash_binding"],
             }
@@ -218,6 +219,7 @@ def build_documents(root: Path) -> list[tuple[str, dict[str, Any]]]:
         document = {
             "schema": "faultlattice.prefix-diagnostic-evidence-v1",
             "source_commit": source_commit,
+            "source_commit_note": registry_metadata[key]["source_commit_note"],
             "model_id": model_id,
             "sampling_params": model["versions"]["sampling_params"],
             "total_requests": len(requests),
@@ -269,13 +271,14 @@ def main() -> int:
     for filename, document in documents:
         content = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
         path = output_root / filename
+        encoded = content.encode("utf-8")
         if args.check:
-            if not path.is_file() or path.read_text(encoding="utf-8") != content:
+            if not path.is_file() or path.read_bytes() != encoded:
                 changed.append(path.name)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            if not path.exists() or path.read_text(encoding="utf-8") != content:
-                path.write_text(content, encoding="utf-8")
+            if not path.exists() or path.read_bytes() != encoded:
+                path.write_text(content, encoding="utf-8", newline="\n")
                 changed.append(path.name)
     if args.check and changed:
         print("证据需要重新生成：" + "、".join(changed))

@@ -1,6 +1,7 @@
 {
   "schema": "faultlattice.prefix-diagnostic-evidence-v1",
   "source_commit": "a5be19de4fe79e2596f9914363a601d46a7b0f6e",
+  "source_commit_note": "source_commit 是运行清单登记的名义基线锚；本登记未独立证明全部工作区内容，不能把该字段单独视为精确工作区状态或干净检出的证明。",
   "model_id": "deepseek-flash",
   "sampling_params": {
     "temperature": 0.0
@@ -13,6 +14,7 @@
   "derivation": {
     "script": "scripts/generate_prefix_evidence.py",
     "source_registry": "reports/external/evidence/2026-11-29-harness-followup-source-registry.json",
+    "source_commit_note": "source_commit 是运行清单登记的名义基线锚；本登记未独立证明全部工作区内容，不能把该字段单独视为精确工作区状态或干净检出的证明。",
     "prompt_hash_source": "legacy_frozen_manifest_sha256_registration",
     "prompt_hash_binding": "run_time_registration_not_independently_verifiable_from_historical_four_artifacts",
     "expected": "counterfactual_source/steps.jsonl 中唯一 write_file",

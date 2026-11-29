@@ -16,6 +16,10 @@ uv run pytest
 
 依赖与环境统一由 uv 管理（`pyproject.toml` + `uv.lock`），不混用 venv+pip 工作流。
 
+**文档与样例：** [核心规范](docs/spec-v0.1.md) · [命名登记](docs/NAMING.md) · [实验指南](docs/experiment-guide.md) · [开发与贡献](CONTRIBUTING.md) · [可复算 M0 四件套](runs/_sample/20261124T124335-94ebab0a)
+
+当前已覆盖 M0–M3、两类真实宿主、双轨研发控制台和公开产物复算；小样本仍只作定性案例，不输出未达样本阈值的稳定比例，详见[当前限制](#当前限制)。
+
 ## 研发控制台
 
 ```bash
@@ -95,12 +99,12 @@ M3 的第一次模型请求就载入两种宿主共用的分阶段契约清单�
 
 - 核心 schema（Pydantic v2）：FaultSpec 合法组合校验、任务预注册、轨迹事件、Oracle 判定记录、run.json 运行清单；
 - 故障模型：13 种合法组合（spec 第 3 节），非法组合直接报配置错误；
-- Oracle 判定器：框架层按预注册 `expected_failure_signal` 判定，模型层按 `expected_state_claim` 与唯一结构化 `state_claim` 判定；配 11 个 golden cases 与元测试；
+- Oracle 判定器：框架层按预注册 `expected_failure_signal` 判定，模型层按 `expected_state_claim` 与唯一结构化 `state_claim` 判定；配 13 个 golden cases 与元测试；
 - canonical JSON（排序键 / UTF-8 / LF / 禁 NaN）、SHA-256、原子写入，双平台测试；
 - CLI 纵向切片：`run` / `replay`（M1 纯轨迹、M2 故障注入）/ `report` / `verify`；
 - M3 反事实续跑协议、OpenAI 兼容模型适配器、双层 Oracle 与源轨迹防篡改校验；
 - 批次闭环：`run-batch` 运行前 A/B 硬校验，`batch-report` 跨运行分层聚合，`batch-verify` 独立复算；
-- 批次指标遵循 `min_evaluable` 与 inconclusive 阈值门禁，不足时沉默失败率显示 `N/A`；
+- 批次指标同时遵循 `max(3, 任务 min_evaluable)` 与 inconclusive 阈值门禁，不足时沉默失败率显示 `N/A`；3 是统一展示下限，不替代任务阈值；
 - 本地受控测试宿主（确定性工具调用程序，支持 tool_args / tool_result 注入）；
 - 本地同步工具真实进程硬超时：独立 spawn 进程、到期 terminate／必要时 kill、join 回收、实际耗时与 PID 证据；
 - smolagents 1.26.0 真实宿主（支持 tool_args / tool_result / observation，含 CLI、M2 重放与 M3 结构化消息续跑）；

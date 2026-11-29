@@ -166,6 +166,8 @@ M3 从只读 M0 源 run 提取目标工具调用和故障契约，再由本次�
 
 原因按 `layer_not_targeted` → `injection_failed` → `mode_not_applicable` → `model_not_invoked` → `oracle_evidence_insufficient` 的顺序取第一个匹配项。每次运行、每层只记录一个主原因，避免同一样本被重复计数。
 
+`resolve_not_applicable_reason` 是模型层专用辅助函数，入口收到 `framework` 时必须返回 `None`。框架层注入失败仍由 Runner 写为 `inconclusive / injection_failed`，不能经该辅助函数转成 `not_applicable`。
+
 ### `inconclusive_reason`
 
 | 取值 | 含义 | 与 N/A 的区别 |
@@ -342,8 +344,9 @@ B = tool_result × error_response × raise_exception
 - 分层坐标至少包含 `task_id`、宿主及宿主版本、执行模式、`experiment_family`、`injection_point`、`fault_type`、`surface_as`。
 - 不同预注册声明不得合并。例如，工具错误返回与观察错误都包含 `error_response`，但注入位置不同，不能放在同一分母里。
 - `rate_suppressed_reason=no_evaluable_runs`：没有可判定运行。
-- `rate_suppressed_reason=below_min_evaluable`：有可判定运行，但数量低于 `min_evaluable`。
+- `rate_suppressed_reason=below_min_evaluable`：有可判定运行，但数量低于实际展示门槛 `max(3, task.min_evaluable)`。
 - `rate_suppressed_reason=inconclusive_threshold_exceeded`：证据不足比例超过预注册阈值。
+- 任务的 `min_evaluable` 是运行前冻结的实验单元阈值；统一最低描述样本数 `3` 是报告产品展示下限。二者共同生效，实际门槛取较大值；统一展示下限不替代、也不事后修改任务阈值。
 - 上述原因非空时，沉默失败率必须为 `null`，界面和 Markdown 展示为 `N/A`，不能写成 `0%`。
 - A/B 报告字段：`a`（`return_value`）、`b`（`raise_exception`）、`framework_rate_difference`、`model_rate_difference`；差值恒为 B 减 A。
 
@@ -377,6 +380,7 @@ B = tool_result × error_response × raise_exception
 - 分析页按批次、任务、宿主、来源与 Oracle 层级聚合真实历史，提供带动效和悬浮提示的判定构成、批次趋势、任务风险图表，以及基于固定规则生成的中文数据结论。规则结论只描述当前样本，不把相关性写成因果，不把 Harness 完成写成 Agent 通过。
 - 分析页的“实验判定 / 参数差异”是两个独立只读工作区。参数差异来自 `reports/external/evidence/` 中 `faultlattice.prefix-diagnostic-evidence-v1` 脱敏证据，接口为 `GET /api/analysis/parameter-diffs`；后端重新核对目标与实际调用，不按报告文字生成 Oracle。差异类型为 `exact_match` / `missing_trailing_newline` / `literal_backslash_n` / `extra_quotes_and_literal_backslash_n` / `native_tool_shape_error` / `request_error` / `other_argument_mismatch`。记录可带 `source_run_id`；`comparison_groups` 只在 `condition_id + prompt_sha256 + expected_tool_call` 完全一致时标记同条件可比，否则只展示覆盖和原始次数。界面提供模型堆叠柱状图、悬浮提示、模型覆盖、中文规则分析、可见 LF／反斜杠／引号、目标与实际参数及 JSON 代码；不执行工具、不自动修参、不混入 Oracle 或模型成功率排名。`scripts/generate_prefix_evidence.py` 从公开四件套及其反事实源提取首轮参数，不公开提示正文或思考字段。
 - 公开派生证据的来源登记 Schema 为 `faultlattice.prefix-diagnostic-source-registry-v1`。登记表只含 `source_task` / `model_id` / `counterfactual_source` / `precall_prompt_sha256` 及公开来源说明；生成脚本默认只读该登记表和公开四件套，不得读取 `.verify/`、私有任务副本或提示正文。历史提示哈希属于运行前冻结、运行期登记的信任锚：公开副本可以独立重建同一派生参数视图，但不能只凭四件套独立证明实际下发提示与哈希的绑定。smolagents M3 进入派生覆盖前还必须有且仅有一个原生 `final_answer` 的 `tool_call` 事件；普通文本、`Action:`、DSML 或 XML 伪终答即使形成历史完整四件套，也不得进入跨模型参数比较。该准入只收缩派生视图，不回改原始产物或历史 verdict。
+- `faultlattice.prefix_evidence` 是公开参数证据的核心模块，保存证据 Schema、确定性分类和差异字段计算；控制台只负责只读加载、损坏隔离和比较组聚合，公开生成脚本不得导入 `console`。`source_commit` 是运行清单登记的名义基线锚，不一定是精确工作区状态；`source_commit_note` 必须说明脏工作区或未独立证明完整工作区内容等边界，不能把 40 位提交哈希冒充干净检出的证明。
 - 命名文档、单次运行 `report.md`、套件 `report.md`、分析结果、参数差异筛选结果、LLM 建议、LLM 跨批次分析以及公开验收报告都提供 Markdown 本地下载；下载不修改原始产物。实验产物页的“公开验收报告”只显示 `reports/README.md` 已登记且实际存在的 `reports/external/*.md`。
 - 设置项合并为“外观与阅读”“实验与导航”“环境与偏好诊断”三组，包括 `dark / light` 主题、自定义强调色、`system / on / off` 动效、`comfortable / compact` 密度、代码字号、`local / utc` 时间、默认首页、默认对话模型、实验完成通知、完成后自动定位结果、运行刷新间隔、页面空闲预加载、回顶按钮显示、代码自动换行和高对比度。它们只改变本机展示、默认选择与通知行为，不改变任务、已冻结模型、Oracle 或原始产物。长文本页面的“回到顶端”使用固定 48×48 像素的正圆按钮。
 - 偏好可导出为 `product=FaultLattice`、`schema=1` 的 JSON；导入时逐项完整校验，不执行文件内容，也不导入 API 密钥或实验状态。浏览器存储键为 `faultlattice-theme`、`faultlattice-accent`、`faultlattice-motion`、`faultlattice-code-font-size`、`faultlattice-time-display`、`faultlattice-density`、`faultlattice-default-page`、`faultlattice.advisor-option`、`faultlattice-completion-notifications`、`faultlattice-auto-scroll-results`、`faultlattice-refresh-interval`、`faultlattice-preload-pages`、`faultlattice-show-back-to-top`、`faultlattice-code-wrap`、`faultlattice-high-contrast`。
