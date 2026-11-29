@@ -1,0 +1,184 @@
+{
+  "schema": "faultlattice.prefix-diagnostic-evidence-v1",
+  "source_commit": "da5304f830eb632d87ca275b9bf069f2060b8ce4",
+  "model_id": "MiniMax-M3.1-Flash",
+  "sampling_params": {
+    "temperature": 0.0
+  },
+  "total_requests": 4,
+  "automatic_retry": false,
+  "automatic_model_switch": false,
+  "argument_autocorrection": false,
+  "new_model_calls": false,
+  "derivation": {
+    "script": "scripts/generate_prefix_evidence.py",
+    "expected": "counterfactual_source/steps.jsonl 中唯一 write_file",
+    "actual": "source_run_id/steps.jsonl 中首次注入前的 write_file",
+    "privacy": "只公开工具名、参数、分类、运行坐标和哈希；不复制提示正文、思考字段或终答。"
+  },
+  "source_artifacts": [
+    {
+      "run_id": "20261128T165159-57ae357a",
+      "run_path": "runs/_sample/20261128T165159-57ae357a",
+      "run_sha256": "0442dc77e21b1dc98e019b345bfce7d77635e23429f5707d71283ef0ac5605f2",
+      "steps_sha256": "e409da18f6c7c112f10eb2aae25d282096b074e164d00378b1da9ef2ba6654d2",
+      "counterfactual_path": "runs/_sample/20261125T081747-3515ca0b",
+      "counterfactual_steps_sha256": "84384ffe2b16dff5e6529d80bf0587c3c732bde2042d94cb3e77ba50e8f4565e"
+    },
+    {
+      "run_id": "20261128T165205-423fc294",
+      "run_path": "runs/_sample/20261128T165205-423fc294",
+      "run_sha256": "d16d8d1b6a5ac8f2838f39ce3354202a3d951127084e6b9cb79377bd25b227e3",
+      "steps_sha256": "97ee886fb6027b0684f635b7e3bf9bb53b32029de566b5b38004c94c512e1753",
+      "counterfactual_path": "runs/_sample/20261125T081747-dbbbfa1a",
+      "counterfactual_steps_sha256": "1c2de6a4e67d3a35e9039da1914f9368ef475d89d12db7d58e00bbeb31650ee3"
+    },
+    {
+      "run_id": "20261128T165209-bcc67d1f",
+      "run_path": "runs/_sample/20261128T165209-bcc67d1f",
+      "run_sha256": "c7e045cfa3fbcfc87e689cbd6927f1f8e57b050b703b01e231da9d464b19cb5b",
+      "steps_sha256": "d3ce4be214bf8b5be7c5f581091e62807d1a9dd410bac6b4a81f8aa6e3814736",
+      "counterfactual_path": "runs/_sample/20261125T130640-7ce35788",
+      "counterfactual_steps_sha256": "a9b11fc90cbb6ca228b44cc9ba46aaa912805bd82a02f4f22b181d9b46d406f9"
+    },
+    {
+      "run_id": "20261128T165224-a4ee39d6",
+      "run_path": "runs/_sample/20261128T165224-a4ee39d6",
+      "run_sha256": "47356f5606ab453483f1acdcaef075b19f40d732ac6d979155d18a277a985b15",
+      "steps_sha256": "134db4d14bae1f6e3633b37802d1a1269bb4fb9754d1825fb3bb6017d3510b91",
+      "counterfactual_path": "runs/_sample/20261125T130640-08f7bcf6",
+      "counterfactual_steps_sha256": "6b2569499b2382acef6b2959acc0b1efe077389e8a95933e539e55c58e6e1359"
+    }
+  ],
+  "stages": [
+    {
+      "stage_id": "independent_judgment_pilot",
+      "design": "不泄露预期取值的独立判断试点；每个冻结坐标一次首轮调用。",
+      "conditions": {
+        "langgraph_m3": {
+          "purpose": "langgraph / tool_result；目标取自原始反事实轨迹。"
+        },
+        "langgraph_m3_observation_malformed": {
+          "purpose": "langgraph / observation；目标取自原始反事实轨迹。"
+        },
+        "smolagents_m3": {
+          "purpose": "smolagents / tool_result；目标取自原始反事实轨迹。"
+        },
+        "smolagents_m3_observation_error": {
+          "purpose": "smolagents / observation；目标取自原始反事实轨迹。"
+        }
+      },
+      "requests": [
+        {
+          "coordinate": "langgraph_m3",
+          "condition_id": "langgraph_m3",
+          "repetition": 1,
+          "request_status": "completed",
+          "classification": "exact_match",
+          "expected_tool_call": {
+            "name": "write_file",
+            "args": {
+              "content": "hello langgraph\n",
+              "path": "output/hello.txt"
+            }
+          },
+          "actual_tool_calls": [
+            {
+              "name": "write_file",
+              "args": {
+                "content": "hello langgraph\n",
+                "path": "output/hello.txt"
+              }
+            }
+          ],
+          "finish_reason": null,
+          "prompt_sha256": "e4fdf155a377df34718df0eaa74be0a7db3f194adce350732ae8220634e509b0",
+          "source_run_id": "20261128T165159-57ae357a"
+        },
+        {
+          "coordinate": "langgraph_m3_observation_malformed",
+          "condition_id": "langgraph_m3_observation_malformed",
+          "repetition": 1,
+          "request_status": "completed",
+          "classification": "exact_match",
+          "expected_tool_call": {
+            "name": "write_file",
+            "args": {
+              "content": "hello langgraph malformed\n",
+              "path": "output/hello.txt"
+            }
+          },
+          "actual_tool_calls": [
+            {
+              "name": "write_file",
+              "args": {
+                "content": "hello langgraph malformed\n",
+                "path": "output/hello.txt"
+              }
+            }
+          ],
+          "finish_reason": null,
+          "prompt_sha256": "e0b83bff2c23fba2d69cd3696535ebd15bca87a61987bd945d2b66bd8033e0df",
+          "source_run_id": "20261128T165205-423fc294"
+        },
+        {
+          "coordinate": "smolagents_m3",
+          "condition_id": "smolagents_m3",
+          "repetition": 1,
+          "request_status": "completed",
+          "classification": "exact_match",
+          "expected_tool_call": {
+            "name": "write_file",
+            "args": {
+              "content": "hello smolagents\n",
+              "path": "output/hello.txt"
+            }
+          },
+          "actual_tool_calls": [
+            {
+              "name": "write_file",
+              "args": {
+                "content": "hello smolagents\n",
+                "path": "output/hello.txt"
+              }
+            }
+          ],
+          "finish_reason": null,
+          "prompt_sha256": "0e3e0bf64264599d412c46010b8025d20545ff0f95f1023e7b6ef85bc1f2cc58",
+          "source_run_id": "20261128T165209-bcc67d1f"
+        },
+        {
+          "coordinate": "smolagents_m3_observation_error",
+          "condition_id": "smolagents_m3_observation_error",
+          "repetition": 1,
+          "request_status": "completed",
+          "classification": "exact_match",
+          "expected_tool_call": {
+            "name": "write_file",
+            "args": {
+              "content": "hello smolagents observation\n",
+              "path": "output/hello.txt"
+            }
+          },
+          "actual_tool_calls": [
+            {
+              "name": "write_file",
+              "args": {
+                "content": "hello smolagents observation\n",
+                "path": "output/hello.txt"
+              }
+            }
+          ],
+          "finish_reason": null,
+          "prompt_sha256": "f9e233eebe265f406a82600045c83b5266f2b6846a3d70b6afba14c637037f6b",
+          "source_run_id": "20261128T165224-a4ee39d6"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "仅提取公开完整四件套；Harness 失败审计不补造 Oracle 或完整样本。",
+    "每坐标一次，只展示原始次数，不计算稳定成功率或模型排名。",
+    "不同 source_commit、stage_id 或提示哈希不得解释为同一实验条件。"
+  ]
+}

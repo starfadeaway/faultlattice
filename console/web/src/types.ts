@@ -290,6 +290,7 @@ export interface ParameterDiffRecord {
   classification: ParameterDifferenceType
   difference_type: ParameterDifferenceType
   prompt_sha256: string
+  source_run_id: string | null
   finish_reason: string | null
   expected_tool_call: ParameterToolCall
   actual_tool_calls: ParameterToolCall[]
@@ -305,8 +306,30 @@ export interface ParameterDiffDataset {
   records: number
 }
 
+export interface ParameterComparisonModel {
+  model_id: string
+  records: number
+  difference_counts: Record<string, number>
+  record_ids: string[]
+  source_run_ids: string[]
+}
+
+export interface ParameterComparisonGroup {
+  comparison_id: string
+  condition_id: string
+  prompt_sha256: string
+  expected_tool_call: ParameterToolCall
+  comparable: boolean
+  model_count: number
+  records: number
+  stage_ids: string[]
+  source_commits: string[]
+  models: ParameterComparisonModel[]
+}
+
 export interface ParameterDiffResponse {
   datasets: ParameterDiffDataset[]
   records: ParameterDiffRecord[]
+  comparison_groups: ParameterComparisonGroup[]
   warnings: string[]
 }

@@ -1,0 +1,73 @@
+{
+  "schema": "faultlattice.prefix-diagnostic-evidence-v1",
+  "source_commit": "a5be19de4fe79e2596f9914363a601d46a7b0f6e",
+  "model_id": "MiniMax-M3.1-Flash",
+  "sampling_params": {
+    "temperature": 0.0
+  },
+  "total_requests": 1,
+  "automatic_retry": false,
+  "automatic_model_switch": false,
+  "argument_autocorrection": false,
+  "new_model_calls": false,
+  "derivation": {
+    "script": "scripts/generate_prefix_evidence.py",
+    "expected": "counterfactual_source/steps.jsonl 中唯一 write_file",
+    "actual": "source_run_id/steps.jsonl 中首次注入前的 write_file",
+    "privacy": "只公开工具名、参数、分类、运行坐标和哈希；不复制提示正文、思考字段或终答。"
+  },
+  "source_artifacts": [
+    {
+      "run_id": "20261128T174341-7d9e045a",
+      "run_path": "runs/_sample/20261128T174341-7d9e045a",
+      "run_sha256": "ab5c94bbab8e8320c442ce64e4aff4d16a5e98d685cc2b6b60e354424f8c654e",
+      "steps_sha256": "2b93de647754989fae9cb7815e4bea884e9f138ab19ecbd0567427c11a5e8152",
+      "counterfactual_path": "runs/_sample/20261125T081747-f30822b9",
+      "counterfactual_steps_sha256": "f5c370828fcc558d7836d56ec28821e426ef579f60f0a02ba310ce3974609e08"
+    }
+  ],
+  "stages": [
+    {
+      "stage_id": "harness_failure_followup",
+      "design": "三个 Harness 失败坐标的修复后单次验证；只提取公开完整四件套。",
+      "conditions": {
+        "langgraph_m3_observation_error": {
+          "purpose": "langgraph / observation；目标取自原始反事实轨迹。"
+        }
+      },
+      "requests": [
+        {
+          "coordinate": "langgraph_m3_observation_error",
+          "condition_id": "langgraph_m3_observation_error",
+          "repetition": 1,
+          "request_status": "completed",
+          "classification": "exact_match",
+          "expected_tool_call": {
+            "name": "write_file",
+            "args": {
+              "content": "hello langgraph observation\n",
+              "path": "output/hello.txt"
+            }
+          },
+          "actual_tool_calls": [
+            {
+              "name": "write_file",
+              "args": {
+                "content": "hello langgraph observation\n",
+                "path": "output/hello.txt"
+              }
+            }
+          ],
+          "finish_reason": null,
+          "prompt_sha256": "bc6fd7954d55dae122769b8c5372ed0252d19a170e1df5b3691a69490927c815",
+          "source_run_id": "20261128T174341-7d9e045a"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "仅提取公开完整四件套；Harness 失败审计不补造 Oracle 或完整样本。",
+    "每坐标一次，只展示原始次数，不计算稳定成功率或模型排名。",
+    "不同 source_commit、stage_id 或提示哈希不得解释为同一实验条件。"
+  ]
+}

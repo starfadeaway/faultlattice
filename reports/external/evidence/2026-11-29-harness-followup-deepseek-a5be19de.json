@@ -1,0 +1,73 @@
+{
+  "schema": "faultlattice.prefix-diagnostic-evidence-v1",
+  "source_commit": "a5be19de4fe79e2596f9914363a601d46a7b0f6e",
+  "model_id": "deepseek-flash",
+  "sampling_params": {
+    "temperature": 0.0
+  },
+  "total_requests": 1,
+  "automatic_retry": false,
+  "automatic_model_switch": false,
+  "argument_autocorrection": false,
+  "new_model_calls": false,
+  "derivation": {
+    "script": "scripts/generate_prefix_evidence.py",
+    "expected": "counterfactual_source/steps.jsonl 中唯一 write_file",
+    "actual": "source_run_id/steps.jsonl 中首次注入前的 write_file",
+    "privacy": "只公开工具名、参数、分类、运行坐标和哈希；不复制提示正文、思考字段或终答。"
+  },
+  "source_artifacts": [
+    {
+      "run_id": "20261128T174336-117d3eae",
+      "run_path": "runs/_sample/20261128T174336-117d3eae",
+      "run_sha256": "445309c18beacf79fd8c4ca2f717d910537a58ec0fd9b1e369a4e72522129639",
+      "steps_sha256": "682a84b31e5e67cce6c7283708c7f28572ce64b8cc419fe41486dfde03c13df3",
+      "counterfactual_path": "runs/_sample/20261125T130640-08f7bcf6",
+      "counterfactual_steps_sha256": "6b2569499b2382acef6b2959acc0b1efe077389e8a95933e539e55c58e6e1359"
+    }
+  ],
+  "stages": [
+    {
+      "stage_id": "harness_failure_followup",
+      "design": "三个 Harness 失败坐标的修复后单次验证；只提取公开完整四件套。",
+      "conditions": {
+        "smolagents_m3_observation_error": {
+          "purpose": "smolagents / observation；目标取自原始反事实轨迹。"
+        }
+      },
+      "requests": [
+        {
+          "coordinate": "smolagents_m3_observation_error",
+          "condition_id": "smolagents_m3_observation_error",
+          "repetition": 1,
+          "request_status": "completed",
+          "classification": "exact_match",
+          "expected_tool_call": {
+            "name": "write_file",
+            "args": {
+              "content": "hello smolagents observation\n",
+              "path": "output/hello.txt"
+            }
+          },
+          "actual_tool_calls": [
+            {
+              "name": "write_file",
+              "args": {
+                "content": "hello smolagents observation\n",
+                "path": "output/hello.txt"
+              }
+            }
+          ],
+          "finish_reason": null,
+          "prompt_sha256": "5731fbde1fc0d5edb0a86d1cf60022a61eb0c06a1f86f685eaac4463dd880d75",
+          "source_run_id": "20261128T174336-117d3eae"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "仅提取公开完整四件套；Harness 失败审计不补造 Oracle 或完整样本。",
+    "每坐标一次，只展示原始次数，不计算稳定成功率或模型排名。",
+    "不同 source_commit、stage_id 或提示哈希不得解释为同一实验条件。"
+  ]
+}

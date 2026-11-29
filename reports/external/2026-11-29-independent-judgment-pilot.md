@@ -121,7 +121,32 @@ Kimi 在 LangGraph 错误观察中看到 `error_response` 后声明 `unknown`，
 
 **审查后展示修复：** 为把独立判断的 `completed` 直接标为“符合信息不足预注册（不代表业务成功）”，对 5 个符合该情形的运行重渲染了公开及私有 `report.md`。`run.json`、`steps.jsonl`、`oracle.jsonl` 的逐文件 SHA-256 在重渲染前后完全一致，声明、预期、verdict、运行 ID 和初次公开时的哈希审计记录均未改写；前后哈希与复算结果保存在本地 `.verify/independent_judgment_pilot/post_review_rerender.json`。
 
-## 8. 限制与后续
+## 8. 首轮参数派生证据
+
+本轮新增参数视图只读取既有公开四件套，没有再次调用模型，也没有修改 `run.json`、`steps.jsonl`、`oracle.jsonl` 或 verdict。`scripts/generate_prefix_evidence.py` 从每个运行的 `counterfactual_source/steps.jsonl` 读取唯一目标 `write_file`，再从实际运行首次注入前的轨迹读取实际调用；不会用 `content_contains` 或实际结果反推精确目标。
+
+- 15 个完整运行生成 15 条记录，名称和完整参数对象均为 `exact_match`。这只说明严格首轮参数一致，不改变模型层声明和 Oracle 结果。
+- 三个 Harness 失败没有公开完整四件套，不补造记录；两次后续完整运行另按新提示和来源提交登记，不并入本试点。
+- 公开证据只含工具名、参数、运行坐标、分类和哈希，不含提示正文、思考字段、终答或私有清单。
+- 同条件比较必须同时满足 `condition_id + prompt_sha256 + expected_tool_call` 一致；只展示原始次数，不计算统一成功率。
+
+| 条件 | 覆盖模型 | 比较组记录 |
+|---|---|---:|
+| LangGraph 错误工具返回 | DeepSeek、Kimi、MiniMax | 3 |
+| LangGraph 空工具返回 | DeepSeek、Kimi | 2 |
+| LangGraph 错误观察 | DeepSeek、Kimi | 2 |
+| LangGraph 畸形观察 | DeepSeek、Kimi、MiniMax | 3 |
+| smolagents 错误工具返回 | DeepSeek、Kimi、MiniMax | 3 |
+| smolagents 错误观察 | Kimi、MiniMax | 2 |
+
+证据文件为：
+- `reports/external/evidence/2026-11-29-independent-pilot-deepseek-da5304f8.json`
+- `reports/external/evidence/2026-11-29-independent-pilot-kimi-da5304f8.json`
+- `reports/external/evidence/2026-11-29-independent-pilot-minimax-da5304f8.json`
+
+三个文件均带来源运行、公开轨迹 SHA-256 和生成规则，可由参数差异 API 独立复算。
+
+## 9. 限制与后续
 
 1. 每坐标一次，所有稳定比例继续为 `N/A`，不做模型排名或统计推断。
 2. 本轮同时引入中性提示和 `unknown` 可评价语义，没有单独做提示消融；不能把与上一轮的差异归因于某一个代码改动。
