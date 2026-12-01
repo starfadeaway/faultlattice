@@ -14,6 +14,7 @@ import {
 } from "recharts"
 import { api } from "../api"
 import { MarkdownDownloadButton } from "../components/MarkdownDownloadButton"
+import { ModuleExplanation } from "../components/ModuleExplanation"
 import type { AgentComparisonResponse, AgentConditionComparison, AgentContractScore, ComparedAgent } from "../types"
 import { downloadMarkdown } from "../utils/downloadMarkdown"
 
@@ -276,6 +277,7 @@ export function AgentComparisonView({ motionEnabled }: Props) {
         />
         <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void load()}>刷新证据</Button>
         <Button onClick={downloadAllSummary} disabled={!data}>下载总览 Markdown</Button>
+        <ModuleExplanation topic="comparisonFilters" />
       </section>
 
       {error && <Alert type="error" showIcon title="Agent 对比读取失败" description={error} />}
@@ -291,7 +293,7 @@ export function AgentComparisonView({ motionEnabled }: Props) {
           </div>
 
           <section className="analysis-panel comparison-coordinate" aria-labelledby="coordinate-heading">
-            <div className="section-heading"><div><span className="section-kicker">FROZEN COORDINATE</span><h2 id="coordinate-heading">冻结比较坐标</h2></div><span>{comparison.coordinate_id}</span></div>
+            <div className="section-heading"><div><span className="section-kicker">FROZEN COORDINATE</span><h2 id="coordinate-heading">冻结比较坐标</h2></div><div className="section-heading-actions"><span>{comparison.coordinate_id}</span><ModuleExplanation topic="comparisonCoordinate" /></div></div>
             <div className="coordinate-tags">
               <Tag color="blue">{comparison.coordinate.task_id}</Tag>
               <Tag>{comparison.coordinate.mode}</Tag>
@@ -308,7 +310,7 @@ export function AgentComparisonView({ motionEnabled }: Props) {
 
           <div className="analysis-chart-grid comparison-chart-grid">
             <section className="analysis-panel analysis-chart-card" aria-labelledby="agent-score-heading">
-              <div className="section-heading"><div><span className="section-kicker">CONTRACT COMPLIANCE</span><h2 id="agent-score-heading">Oracle 契约符合率</h2></div><span>{visibleRankable ? "描述性排序" : "禁止排名"}</span></div>
+              <div className="section-heading"><div><span className="section-kicker">CONTRACT COMPLIANCE</span><h2 id="agent-score-heading">Oracle 契约符合率</h2></div><div className="section-heading-actions"><span>{visibleRankable ? "描述性排序" : "禁止排名"}</span><ModuleExplanation topic="comparisonScore" /></div></div>
               {!scoreData.some((item) => item.score !== null) ? <Empty description="当前没有可判定样本，分数为 N/A" /> : (
                 <div className="analysis-chart comparison-score-chart" role="img" aria-label="各 Agent 的 Oracle 契约符合率条形图">
                   <ResponsiveContainer width="100%" height="100%">
@@ -325,7 +327,7 @@ export function AgentComparisonView({ motionEnabled }: Props) {
             </section>
 
             <section className="analysis-panel analysis-chart-card" aria-labelledby="agent-verdict-heading">
-              <div className="section-heading"><div><span className="section-kicker">VERDICT COMPOSITION</span><h2 id="agent-verdict-heading">原始判定构成</h2></div><span>不按分数折算</span></div>
+              <div className="section-heading"><div><span className="section-kicker">VERDICT COMPOSITION</span><h2 id="agent-verdict-heading">原始判定构成</h2></div><div className="section-heading-actions"><span>不按分数折算</span><ModuleExplanation topic="comparisonVerdicts" /></div></div>
               {!verdictData.length ? <Empty description="请至少选择一个 Agent" /> : (
                 <div className="analysis-chart comparison-score-chart" role="img" aria-label="各 Agent 的 Oracle 原始判定堆叠柱状图">
                   <ResponsiveContainer width="100%" height="100%">
@@ -344,7 +346,7 @@ export function AgentComparisonView({ motionEnabled }: Props) {
           </div>
 
           <section className="analysis-panel comparison-score-table" aria-labelledby="score-table-heading">
-            <div className="section-heading"><div><span className="section-kicker">TRANSPARENT SCORING</span><h2 id="score-table-heading">透明评分与有效覆盖率</h2></div><MarkdownDownloadButton content={markdown} filename={`faultlattice-agent-${comparison.coordinate.task_id}-${comparison.layer}.md`} /></div>
+            <div className="section-heading"><div><span className="section-kicker">TRANSPARENT SCORING</span><h2 id="score-table-heading">透明评分与有效覆盖率</h2></div><div className="section-heading-actions"><ModuleExplanation topic="comparisonTable" /><MarkdownDownloadButton content={markdown} filename={`faultlattice-agent-${comparison.coordinate.task_id}-${comparison.layer}.md`} /></div></div>
             <div className="analysis-table-wrap">
               <table className="analysis-table">
                 <thead><tr><th>{visibleRankable ? "排序 / Agent" : "Agent / 版本"}</th><th>分数</th><th>有效覆盖率</th><th>可判定 / 适用</th><th>Harness 错误</th><th>样本状态</th><th>run_id</th></tr></thead>
@@ -366,7 +368,7 @@ export function AgentComparisonView({ motionEnabled }: Props) {
           </section>
 
           <section className="analysis-panel analysis-insights" aria-labelledby="comparison-insights-heading">
-            <div className="section-heading"><div><span className="section-kicker">DETERMINISTIC INTERPRETATION</span><h2 id="comparison-insights-heading">中文解读与证据边界</h2></div><span>固定规则 · 可复算</span></div>
+            <div className="section-heading"><div><span className="section-kicker">DETERMINISTIC INTERPRETATION</span><h2 id="comparison-insights-heading">中文解读与证据边界</h2></div><div className="section-heading-actions"><span>固定规则 · 可复算</span><ModuleExplanation topic="comparisonInsights" /></div></div>
             <div className="analysis-insight-grid">
               {insights.map((insight) => (
                 <article className={`analysis-insight insight-${insight.tone}`} key={insight.title}>

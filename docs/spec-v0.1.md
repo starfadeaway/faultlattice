@@ -306,12 +306,13 @@ AST 检查至少禁止核心模块导入：`faultlattice.adapters`、`console`�
 
 console 阶段提供 FastAPI + React + TypeScript + Vite + Ant Design 的本地研发与实验视图，以及 `run_all.py` 双进程启动器。核心包仍不得导入 console 或 FastAPI。
 
-- 领域分组主导航分为监测、实验、分析、接入和设置；监测区包含项目地图、模块与代码、命名登记、真实测试状态和实验产物，不放置无功能按钮或空 Tab。独立导航模式可直接陈列这些页面，避免功能入口被固定数量限制。
+- 默认首页为实验页；领域分组主导航分为实验、Agent 对比、分析、接入、监测和设置。监测是底座研发验收入口，位于设置左侧，包含项目地图、模块与代码、命名登记、真实测试状态和实验产物，不放置无功能按钮或空 Tab。独立导航模式可直接陈列这些页面，避免功能入口被固定数量限制。
 - `project.manifest.yaml` 人工维护模块、路径、验收项和依赖，不维护状态。路径缺失或验收未通过时为 `developing`，全部通过才是 `verified`。
 - `/api/project` 每次执行清单中的真实检查并返回命令、退出码、耗时与输出；单个失败作为局部数据返回。直接打开实验页或接入页时不等待研发验收。
 - 源码接口只读取清单登记的文件；实验接口逐个隔离损坏产物，避免单点错误拖垮整个页面。
 - `run_all.py` 支持双服务或 `--only server` / `--only client`，启动前检查端口，自动读取 `.env`，后端 reload、前端 HMR，异常退出或 Ctrl+C 时清理子进程。
-- 默认只绑定回环地址；MySQL 未接入时不执行数据库检查。
+- 默认只绑定回环地址。`GET /api/health` 返回后端、MySQL 和 LanceDB 当前状态：MySQL 仅在已配置时执行只读 `SELECT 1`，LanceDB 只读核对 v2 元数据并打开 `fault_runs`，不得重建索引、调用 embedding 或泄露凭据。顶栏与设置页展示同一状态及检查时间，历史验收不冒充当前连接。`POST /api/index/lancedb/rebuild` 只能由顶栏或设置页的显式确认动作触发，与只读健康检查分离。
+- 全局“操作指南”抽屉按路由说明操作顺序与术语；套件“测试目的与功效”抽屉逐项解释测试原因、可发现问题和判定边界。`ExplanationDrawer` 则由各功能分别提供独立内容：登记说明解释配置来源与保存结果，预检／运行说明解释真实加载和能力边界，环境／索引说明解释只读状态与覆盖重建；Agent 对比的筛选、冻结坐标、评分、判定、表格与规则解读，以及实验判定、观察措辞和参数差异的主要模块通过 `ModuleExplanation` 提供各自的用途、动作、计算口径和证据边界。不得复制全局指南或在不同模块间套用同一段说明冒充具体功能说明。三模型观察页可用原始计数展示带分子／分母的 unknown 观察值，但正式比例与差值仍遵守预注册门槛，未达标保持 `N/A`。
 - 五个监测子页面使用 `/map`、`/modules`、`/checks`、`/naming`、`/artifacts`；独立主页面为 `/monitor`、`/experiments`、`/analysis`、`/compare`、`/integrations`、`/settings`。
 - 实验套件在 `experiments/suites.yaml` 登记版本化任务列表；任务内容、故障、预期和最低样本数在运行前冻结。自动执行不等于自动出题，模型生成内容只能作为人工审查候选。
 - 实验页提供一键后台运行、当前任务与进度、事件时间线、双层 Oracle、历史恢复和套件 Markdown 下载。同一工作区同时只执行一个套件，状态原子写入 `runs/suites/<batch_id>/suite.json`。
@@ -323,15 +324,15 @@ console 阶段提供 FastAPI + React + TypeScript + Vite + Ant Design 的本地�
 - 套件 `completed` 与 Harness `failed` 只描述执行状态；`silent_failure` 是有效实验判定，不得转换为执行错误。套件结束后必须复算每个 run 的报告。
 - 设置页按“外观与阅读”“实验与导航”“环境与偏好诊断”三组集中管理明暗主题、强调色、动效、密度、代码字号、本地／UTC 时间、默认首页、运行刷新间隔、页面空闲预加载、回顶按钮显示、代码自动换行和高对比度；显示偏好只保存在当前浏览器，不进入实验事实或密钥配置。代码视图提供语法分色、行号及中文文件说明。偏好可导出为 `product=FaultLattice`、`schema=1` 的 JSON，导入时逐项完整校验，不执行文件内容，不导入密钥或实验状态。
 - 所有命名文档、单次实验报告、套件报告、修改建议和公开验收报告提供 Markdown 下载，下载不修改原始产物。公开报告接口只开放 `reports/README.md` 登记且实际存在的 `reports/external/*.md`，并在读取时拒绝未登记路径与路径越界。
-- 接入页登记实现 `HostAdapter` 的项目内 Python 文件，登记和预检真实加载模块并执行可无参构造函数；只允许用户明确信任的源码。适配器必须显式声明 `capabilities` 与 `preflight(fault)`，M3 另需实现 `CounterfactualHost`。
-- 接入页提供完整参考循环、仅 `tool_args`、仅 `tool_result` 三种模板及自定义参考代码。模板选择只填写可编辑字段，不自动登记或运行；三种参考类的能力必须真实不同，兼容任务按声明筛选，不能用同一个无差别类冒充不同模板。自定义参考代码与草案详情统一使用带语言标识、语法分色和行号的 `CodeViewer`。
+- 接入页登记实现 `HostAdapter` 的项目内 Python 文件。`POST /api/external-agents/register` 只校验字段、重复 ID、项目内相对路径与文件存在性，保存配置并读取源码 SHA-256，不导入模块或执行 Python；这表示录入了新的 Agent 适配器配置，不表示已识别、验证或接入可运行 Agent。只有显式 `POST /api/external-agents/{agent_id}/preflight` 或后续运行才真实加载模块并执行顶层代码、无参构造函数与 `preflight`；只允许用户明确信任的源码。适配器必须显式声明 `capabilities` 与 `preflight(fault)`，M3 另需实现 `CounterfactualHost`。
+- 接入页提供完整参考循环、仅 `tool_args`、仅 `tool_result` 三种模板及自定义参考代码。表单默认空白；下拉选择只预览模板，点击“使用此模板填表”才写入可编辑示例，不自动登记或运行。空白待填写、模板示例、上传／AI 草案与用户手改必须分源标识；真实宿主名、版本、能力与兼容任务只能出现在独立的“预检读取 · 只读”区域，不得冒充表单识别结果。三种参考类的能力必须真实不同，兼容任务按声明筛选，不能用同一个无差别类冒充不同模板。自定义参考代码与草案详情统一使用带语言标识、语法分色和行号的 `CodeViewer`。
 - 接入页固定为“登记本地适配器”“任务创作”“已登记宿主”三个子标签，切换时全部保持挂载，不得清空未提交输入、AI 草案或任务选择。三个预置宿主提供源码抽屉，复用模块页的 `CodeViewer` 与 `/api/source` 白名单；不得为展示自定义宿主源码而放开任意项目文件读取。“已登记宿主”展示 `registered / ready / error` 三态，待预检项必须提供显式预检入口；只有当前预检通过的宿主进入任务创作与实验对象选择。
 - 外部兼容任务按执行模式、注入点、工具集合和实际预检筛选，记录源码 SHA-256 与宿主版本。运行复用既有后台执行、四件套、报告复算、历史与建议流程；外部故障任务缺少有效注入证据时必须失败关闭，并保留已生成的事件和判定，不得假绿或计为有效故障样本。
 - `TaskAuthoringService` 支持自定义业务任务、文件导入和能力标准任务包。`POST /api/task-authoring/import` 通过实际上传的 `.yaml/.yml/.json` 解析简化 `TaskDraft` 或当前兼容的完整 `TaskDefinition`，只返回可编辑草案，不保存、不预注册、不运行。任务递归读取 `tasks/**/*.yaml` 并以 `origin=builtin / custom` 区分来源；自定义任务只写入和删除 `tasks/custom/*.yaml`。标准包对完整能力宿主生成 5 项、仅参数能力宿主生成 2 项，重复生成幂等跳过。
 - 当前自定义任务仅支持 M0、框架层与确定性 `file_written` Oracle，并固定 `oracle.validation=unvalidated`；其他业务 Oracle 和 M1–M3 不得伪装为已支持。保存前必须通过完整 `TaskDefinition` 与宿主能力校验，实验结果不得反向修改预期。AI 草案、保存操作和已预注册任务进入统一任务队列，显示加载与完成状态；详情抽屉展示任务说明、参数、故障、文件证据、Oracle 和样本阈值。
-- AI 适配器与任务草案遵守“限量读取资料 → 资料标记为不可信数据 → 生成可编辑草案 → 本地 AST／任务契约校验 → 用户显式保存 → 独立真实加载与预检 → 用户再次确认登记或运行”的顺序。AI 不自动登记、运行或参与 Oracle。
+- AI 适配器与任务草案遵守“限量读取资料 → 资料标记为不可信数据 → 生成可编辑草案 → 本地 AST／任务契约校验 → 用户显式保存草案 → 用户核对并登记配置 → 显式真实加载与预检 → 用户选择任务并运行”的顺序。AI 不自动登记、预检、运行或参与 Oracle。
 - `POST /api/adapter-authoring/upload` 接收用户明确选择的 README、说明或源码文件，原件允许 `.md / .txt / .py / .yaml / .yml / .json / .toml`，保存在 `external_agents/uploads/<uuid>/` 且由 Git 忽略；上传本身不调用模型。单次生成最多读取 6 个 UTF-8 文本文件，单文件 10,000 字符、总计 30,000 字符进入模型；模型上下文只允许 `.md / .txt / .py` 以及文件名精确为 `pyproject.toml` / `package.json` 的项目清单。拒绝危险文件名、越界和不支持格式。Token 估算只是预算提示，不是账单。
-- 草案静态检查不导入或执行代码；适配器类按名称、基类及协议成员识别，辅助类不能仅因靠前而冒充适配器。`eval/exec/compile/__import__`、常见 `subprocess.run/call/check_call/check_output/Popen`、`os.system/popen/spawn*/posix_spawn*` 和 `shutil.rmtree` 的直接调用及已识别导入别名属于硬阻断；普通 `.run()`、`getattr`、`import_module`、`remove`、`unlink` 只形成人工复核警告，保存请求须显式确认已复核风险。动态调用、未知别名和其它创建方式仍可能漏检，该静态护栏不构成安全沙箱。草案只有显式保存才进入 `external_agents/drafts/<agent-id>.py`，已有文件不覆盖；保存后仍须真实加载、预检和人工登记。本地上传与 AI 生成共用适配器队列；详情展示说明、资料读取、警告和高亮代码，补充信息后重新生成只有成功才替换旧草案。
+- 草案静态检查不导入或执行代码；适配器类按名称、基类及协议成员识别，辅助类不能仅因靠前而冒充适配器。`eval/exec/compile/__import__`、常见 `subprocess.run/call/check_call/check_output/Popen`、`os.system/popen/spawn*/posix_spawn*` 和 `shutil.rmtree` 的直接调用及已识别导入别名属于硬阻断；普通 `.run()`、`getattr`、`import_module`、`remove`、`unlink` 只形成人工复核警告，保存请求须显式确认已复核风险。动态调用、未知别名和其它创建方式仍可能漏检，该静态护栏不构成安全沙箱。草案只有显式保存才进入 `external_agents/drafts/<agent-id>.py`，已有文件不覆盖；保存草案不等于登记，登记配置也不执行代码，之后仍须用户显式预检，再选择任务运行。本地上传与 AI 生成共用适配器队列；详情展示说明、资料读取、警告和高亮代码，补充信息后重新生成只有成功才替换旧草案。
 - 草案请求保留用户思考模式，采样按默认温度、通用覆盖、建议专用覆盖、草案 `max_tokens` 合并。适配器与任务草案分别使用 16,000 / 8,000 Token 上限，120 秒超时且不自动重试；这些草案参数不进入 M3 冻结配置。
 - 任务表单提供“正常写入、参数边界、错误返回、空结果、异常传播”五种模板、YAML 模板下载与 AI 一键填写，适配器表单提供模板、文件上传和 AI 草案；快捷方式只填充可编辑内容，保存、登记和运行始终是独立人工操作。
 
@@ -375,7 +376,7 @@ console 阶段提供 FastAPI + React + TypeScript + Vite + Ant Design 的本地�
 - `faultlattice index-runs` 使用可选 `mysql` 依赖组和 PyMySQL，重建 `faultlattice_runs`、`faultlattice_agents`、`faultlattice_judgements`、`faultlattice_run_metrics` 四张自有派生表。先清子表再清主表，DML 在同一连接事务中完成；写入失败必须回滚，命令不得启动、停止或隐藏数据库服务，也不得操作跨项目表。
 - `index-runs` 与 `similarity-build` 默认只收集普通直接子目录；`--recursive` 显式纳入嵌套实验，`--include-samples` 显式纳入 `_sample`，始终排除套件状态与辅助索引。重复 `run_id` 必须拒绝。两个命令输出空目录／初始化中及 Harness 失败审计的跳过数量、分类和目录名；已有 `run.json` 但缺少其他四件套的损坏运行仍报错。
 - 运行指标按当前运行、当前目标层记录可判定性和契约分数：`completed / explicit_failure=100`，`silent_failure / contract_violation=0`，不可判定为 NULL。单次分数不能代替样本门槛、有效覆盖率或跨 Agent 同条件比较。
-- `faultlattice similarity-build` 使用可选 `similarity` 依赖组覆盖重建 LanceDB 表 `fault_runs`；同一运行不会因重复构建而重复追加。空索引也保留冻结 schema 和元数据。`schema_version=2` 增加 Agent key、ID 和名称，旧版索引必须重建后才能查询。
+- `faultlattice similarity-build` 使用可选 `similarity` 依赖组覆盖重建 LanceDB 表 `fault_runs`；同一运行不会因重复构建而重复追加。空索引也保留冻结 schema 和元数据。`schema_version=2` 增加 Agent key、ID 和名称，旧版索引必须重建后才能查询。控制台 `POST /api/index/lancedb/rebuild` 复用同一收集器、embedding provider 与 `LanceSimilarityStore.rebuild`，固定正式 `runs/` 递归范围、排除公开样例；请求由进程内锁串行化，响应只返回计数、范围、模型和最新健康状态，配置错误为 409，未知异常脱敏为 500。
 - `EmbeddingSpec` 冻结 `model_id`、模型配置版本、维度、L2 归一化和 cosine 距离。当前模型为 `BAAI/bge-m3`、1024 维、配置版本 `bge-m3`；服务端未提供可核验的远程权重 commit，因此不得虚构 SHA。契约变化必须使用新索引目录，不得混查旧向量。
 - `faultlattice similarity-search` 对查询文本调用同一 embedding 提供方，再进行真实 LanceDB cosine 查询。`SimilarityHit.score = 1 - cosine_distance`，仅表示向量相似度，不是成功率、缺陷率或实验置信度。
 - 结构索引的 MySQL 凭据和 embedding 密钥只从本机环境读取，不进入索引元数据或输出。事务重建与 LanceDB 本地读写可以离线测试；真实 MySQL 服务连通性和真实 embedding 端点必须另行验收，不得由伪连接或伪向量测试代替。
@@ -408,6 +409,14 @@ LoreKeeper 的 `quality/lorekeeper-oracle-golden.yaml` 登记 12 个适配器级
 `faultlattice check-repeated-regression` 比较两个 `faultlattice.repeated-experiment-state-v1`，不读取模型凭据、不执行新实验、不补跑或改写原批次。两边 `execution_task` 必须逐字段一致，且都有严格的 30 个计划序号；坐标不同以配置错误拒绝。baseline 必须完整执行，current 非 `completed` 明确不通过。
 
 回归拒绝新增分类基础设施／Harness 错误、注入失败、观察未到达、前缀不匹配、被阻断工具调用、模型层可判定样本减少，以及框架层或模型层新增 `silent_failure` / `contract_violation`。输出独立 `regression.json` 和 `regression.md`，保留原始计数与哈希锚点；`state_claim_rates=null` 始终显示 `N/A`，不得写成 0%。回归通过仅表示未发现登记的退化，不替代 pytest、Ruff、Pyright、公开质量门禁或统计显著性检验。
+
+### 控制台认证与只读回归工作流
+
+`QualityWorkflowService` 将上述核心能力接入本地研发视图，不引入另一套判定器。`GET /api/quality/workflows` 只读列出已预检 Agent 的 M0 兼容任务和 `runs/preregistered` 直接子目录中的有效批次，同时隔离损坏状态；批次投影包含执行坐标 canonical hash、样本计数和模型／故障摘要，不返回密钥、上传资料或任意文件内容。
+
+`POST /api/external-agents/{agent_id}/certify` 的 `task_paths` 必须全部对应当前已预检 Agent 的 M0 兼容任务；服务端拒绝非 M0、非兼容、重复和越界任务，再调用 `certify_external_agent`。报告写入独立的 `runs/certifications` 子目录。`POST /api/quality/repeated-regression` 只接受两个预注册批次 ID，不能传任意路径；服务端解析到固定根目录后调用 `compare_repeated_experiments`，报告写入 `runs/_quality/repeated-regressions`，不得写回原批次。两个接口均返回结构化证据与 Markdown 下载内容；`passed=false` 是有效实验结果，坐标、路径或配置错误仍以 4xx 拒绝。
+
+接入页在“已登记宿主”内使用 `AdapterCertificationPanel` 展示逐任务协议闭环、run_id、注入、Oracle、四件套和复算结果；实验页使用 `RepeatedRegressionPanel` 选择同坐标 baseline／current，展示计数 delta、严重 verdict、违规项和状态声明比例。认证通过不等于 Agent 综合质量通过，回归通过不等于模型普遍可靠；网页不得把 `N/A` 渲染为 0。两个工作流都不调用真实模型，也不改写原始批次、任务、Oracle 或既有报告。
 
 
 ## 16. 与初始开发提示词的有意偏离

@@ -14,6 +14,8 @@ import { useNavigate } from "react-router"
 import { api } from "../api"
 import type { ExternalAgent, ModelOption } from "../types"
 import { CodeViewer } from "../components/CodeViewer"
+import { ExplanationDrawer } from "../components/ExplanationDrawer"
+import { AdapterCertificationPanel } from "../components/quality/AdapterCertificationPanel"
 import { sourceDescription } from "../sourceDescriptions"
 import { AdapterDraftAssistant } from "./external/AdapterDraftAssistant"
 import { TaskAuthoring } from "./external/TaskAuthoring"
@@ -96,6 +98,14 @@ class MyAgentAdapter(ReferenceAgent):
 const presetAgentIds = new Set(["reference-agent", "tool-args-agent", "tool-result-agent"])
 
 type IntegrationSection = "register" | "tasks" | "hosts"
+type FormSource = "empty" | "preset" | "draft" | "edited"
+
+const formSourceLabels: Record<FormSource, string> = {
+  empty: "空白待填写 · 未识别",
+  preset: "模板示例 · 未识别",
+  draft: "上传或 AI 草案 · 待核对",
+  edited: "用户手改 · 待核对",
+}
 
 function requestedIntegrationSection(): IntegrationSection {
   const requested = new URLSearchParams(window.location.search).get("section")
@@ -106,7 +116,8 @@ export function ExternalAgentsView() {
   const [agents, setAgents] = useState<ExternalAgent[]>([])
   const [models, setModels] = useState<ModelOption[]>([])
   const [selectedTasks, setSelectedTasks] = useState<Record<string, string>>({})
-  const [form, setForm] = useState<RegistrationForm>(referenceForm)
+  const [form, setForm] = useState<RegistrationForm>(emptyForm)
+  const [formSource, setFormSource] = useState<FormSource>("empty")
   const [presetId, setPresetId] = useState("full")
   const [activeSection, setActiveSection] = useState<IntegrationSection>(requestedIntegrationSection)
   const [source, setSource] = useState<{ path: string; content: string; className: string } | null>(null)
@@ -116,6 +127,7 @@ export function ExternalAgentsView() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState("")
   const [error, setError] = useState("")
+  const [notice, setNotice] = useState("")
   const initialLoad = useRef(false)
   const navigate = useNavigate()
   const selectedPreset = adapterPresets.find((preset) => preset.id === presetId) || adapterPresets[0]
@@ -124,15 +136,24 @@ export function ExternalAgentsView() {
   const failedAgents = agents.filter((agent) => agent.status === "error")
 
   function applyPreset(id: string) {
-    const preset = adapterPresets.find((item) => item.id === id)
-    if (!preset) return
     setPresetId(id)
-    setForm({ ...preset.form })
     setError("")
+  }
+
+  function fillPreset() {
+    setForm({ ...selectedPreset.form })
+    setFormSource("preset")
+    setNotice("已填入模板示例。这些值不是系统识别结果，请核对后再登记。")
+  }
+
+  function updateForm(field: keyof RegistrationForm, value: string) {
+    setForm((current) => ({ ...current, [field]: value }))
+    setFormSource("edited")
   }
 
   function useAdapterDraft(agentId: string, entrypoint: string, className: string) {
     setForm((current) => ({ ...current, agent_id: agentId, entrypoint, class_name: className }))
+    setFormSource("draft")
     setPresetId("custom")
     setActiveSection("register")
   }
@@ -199,7 +220,10 @@ export function ExternalAgentsView() {
         [registered.id]: registered.compatible_tasks[0]?.path || "",
       }))
       setForm(emptyForm)
+      setFormSource("empty")
       setPresetId("custom")
+      setNotice(`已登记 ${registered.id} 的适配器配置，尚未执行代码。请显式点击“开始预检”读取真实能力。`)
+      setActiveSection("hosts")
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "外部 Agent 登记失败")
     } finally {
@@ -253,11 +277,12 @@ export function ExternalAgentsView() {
   return (
     <div className="view-stack external-agents-view">
       {error && <Alert type="error" showIcon title={error} />}
+      {notice && <Alert type="success" showIcon closable title={notice} onClose={() => setNotice("")} />}
       <section className="experiment-intro external-intro">
         <div>
           <span className="section-kicker">EXTERNAL HOST ADAPTERS</span>
           <h2>接入你的 Agent，复用同一条可复算测试链</h2>
-          <p>这里接入的是实现 HostAdapter 的 Agent 宿主，不是模型 API。登记后真实加载代码、核对能力与工具契约，再运行兼容的预注册任务。</p>
+          <p>这里接入的是实现 HostAdapter 的 Agent 宿主，不是模型 API。先登记配置，再由你显式预检真实能力，最后选择兼容任务运行。</p>
         </div>
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>重新读取登记</Button>
       </section>
@@ -275,17 +300,37 @@ export function ExternalAgentsView() {
           type="warning"
           showIcon
           icon={<SafetyCertificateOutlined />}
-          title="只登记你明确信任的本地 Python 代码"
-          description="可直接选择上传适配器与说明文件，确认保存草案后再登记。登记和预检会执行模块顶层代码与构造函数；适配器必须如实记录 injection.original / replacement / applied，缺少有效注入证据会按 Harness 错误处理。"
+          title="登记不执行代码；预检和运行才执行"
+          description="登记只校验并保存项目内文件路径。后续预检和运行会执行模块顶层代码与构造函数，因此只能接入你明确信任的 Python；适配器必须如实记录 injection.original / replacement / applied，缺少有效注入证据会按 Harness 错误处理。"
         />
         <section className="settings-card external-register-card">
           <div className="settings-heading">
-            <div><span className="section-kicker">REGISTER ADAPTER</span><h2>登记本地适配器</h2></div>
-            <span>切换子页面不会清空输入</span>
+            <div><span className="section-kicker">REGISTER ADAPTER</span><h2>第一步：登记适配器配置</h2></div>
+            <div className="settings-heading-actions">
+              <Tag color={formSource === "empty" ? "default" : formSource === "preset" ? "blue" : "gold"}>{formSourceLabels[formSource]}</Tag>
+              <ExplanationDrawer
+                title="适配器配置登记"
+                buttonLabel="登记功能说明"
+                intro="这个板块只回答“要让 FaultLattice 以后到哪里、加载哪个类”。它不会扫描你的电脑，也不会在登记时识别或运行 Agent。"
+                sections={[
+                  { title: "表单值从哪里来", body: "默认是空白。模板、上传草案和 AI 草案都只是待核对的填写来源；任何手动修改都会标成“用户手改”。显示名称是展示字段，不是系统识别到的宿主名。" },
+                  { title: "点击登记后发生什么", body: "后端检查 ID、重复项、项目内相对路径和文件是否存在，然后把 ID、显示名、入口与类名写入 external_agents/registry.yaml。只读取源码计算 SHA-256，不导入模块，不执行顶层代码或构造函数。" },
+                  { title: "这算不算录入新 Agent", body: "算录入了一条新的 Agent 适配器配置，但还不等于识别、验证或接入了可运行 Agent。登记成功的卡片状态是“已登记 · 待预检”，不会出现虚构的兼容任务。" },
+                  { title: "下一步要做什么", body: "登记成功后页面会切到“已登记宿主”。找到对应卡片并显式点击“开始预检”；预检通过后才可选择兼容任务并运行。" },
+                ]}
+                footer="登记失败不会写入半条配置。预检与运行会执行可信 Python，因此请在预检前审查源码；本功能不是不可信代码的安全沙箱。"
+              />
+            </div>
           </div>
+          <ol className="adapter-registration-steps" aria-label="适配器接入顺序">
+            <li className="active"><span>1</span><div><strong>登记配置</strong><small>只写入 registry.yaml，不执行 Python</small></div></li>
+            <li><span>2</span><div><strong>显式预检</strong><small>加载代码，读取真实能力与兼容任务</small></div></li>
+            <li><span>3</span><div><strong>运行评测</strong><small>预检通过后才成为可运行的被测宿主</small></div></li>
+          </ol>
+          <Alert type="info" showIcon title="登记成功算不算录入了新 Agent？" description="算录入了新的 Agent 适配器配置，但不代表系统已经识别、验证或接入了可运行的 Agent。登记后请到“已登记宿主”显式开始预检。" />
           <div className="adapter-preset-picker">
             <label>
-              <span>适配器模板</span>
+              <span>适配器模板（选择不会填表）</span>
               <Select
                 aria-label="适配器模板"
                 value={presetId}
@@ -297,13 +342,14 @@ export function ExternalAgentsView() {
               <strong>{selectedPreset.label}</strong>
               <p>{selectedPreset.purpose}</p>
               <code>{selectedPreset.form.entrypoint} · {selectedPreset.form.class_name}</code>
+              <Button size="small" onClick={fillPreset}>使用此模板填表</Button>
             </div>
           </div>
           <div className="adapter-form">
-            <label><span>接入标识</span><Input value={form.agent_id} onChange={(event) => setForm({ ...form, agent_id: event.target.value })} placeholder="例如 my-agent" /></label>
-            <label><span>显示名称</span><Input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="例如 我的客服 Agent" /></label>
-            <label><span>项目内 Python 文件</span><Input value={form.entrypoint} onChange={(event) => setForm({ ...form, entrypoint: event.target.value })} placeholder="external_agents/my_agent.py" /></label>
-            <label><span>适配器类名</span><Input value={form.class_name} onChange={(event) => setForm({ ...form, class_name: event.target.value })} placeholder="MyAgentAdapter" /></label>
+            <label><span>接入标识 · 内部唯一 ID</span><Input aria-label="接入标识" value={form.agent_id} onChange={(event) => updateForm("agent_id", event.target.value)} placeholder="例如 my-agent" /><small>用于登记、预检和 API 定位；2–50 位小写字母、数字或连字符，以字母开头。</small></label>
+            <label><span>显示名称 · 仅用于界面展示</span><Input aria-label="显示名称" value={form.name} onChange={(event) => updateForm("name", event.target.value)} placeholder="例如 我的客服 Agent" /><small>方便你辨认，不会作为预检测到的真实宿主名。</small></label>
+            <label><span>适配器入口 · 项目内相对路径</span><Input aria-label="项目内 Python 文件" value={form.entrypoint} onChange={(event) => updateForm("entrypoint", event.target.value)} placeholder="external_agents/my_agent.py" /><small>登记时只校验文件存在与路径安全；预检时才加载此文件。</small></label>
+            <label><span>适配器类名 · 预检时实例化</span><Input aria-label="适配器类名" value={form.class_name} onChange={(event) => updateForm("class_name", event.target.value)} placeholder="MyAgentAdapter" /><small>类需可无参实例化，并声明 capabilities、preflight(fault) 与 run_script(...)。</small></label>
           </div>
           <details className="adapter-reference">
             <summary>查看自定义适配器参考样式</summary>
@@ -311,8 +357,14 @@ export function ExternalAgentsView() {
             <CodeViewer path="external_agents/my_agent.py" content={adapterReferenceSource} />
           </details>
           <div className="adapter-register-footer">
-            <span>模板只填表，不自动登记。字段均可修改；类需可无参实例化，并声明 capabilities、preflight(fault) 与 run_script(...)。</span>
-            <Button type="primary" icon={<ApiOutlined />} loading={busy === "register"} disabled={!Object.values(form).every((value) => value.trim())} onClick={() => void register()}>真实加载并登记</Button>
+            <div className="adapter-registration-preview">
+              <strong>点击按钮后将保存以下配置，不会执行它</strong>
+              <code>external_agents/registry.yaml</code>
+              <span>文件：<code>{form.entrypoint || "尚未填写"}</code></span>
+              <span>类：<code>{form.class_name || "尚未填写"}</code></span>
+              <small>下一步需在“已登记宿主”中点击“开始预检”；预检才会执行上述 Python 文件和类。</small>
+            </div>
+            <Button type="primary" icon={<ApiOutlined />} loading={busy === "register"} disabled={!Object.values(form).every((value) => value.trim())} onClick={() => void register()}>登记适配器配置</Button>
           </div>
         </section>
         <AdapterDraftAssistant currentAgentId={form.agent_id} models={models} modelOptionId={modelOptionId} onModelChange={setModelOptionId} onUseDraft={useAdapterDraft} />
@@ -326,11 +378,25 @@ export function ExternalAgentsView() {
         <section className="external-registry">
           <div className="section-heading">
             <div><span className="section-kicker">REGISTERED HOSTS</span><h2>已登记宿主</h2></div>
-            <span>{agents.length} 个登记项 · {readyAgents.length} 个可运行 · {registeredAgents.length} 个待预检</span>
+            <div className="settings-heading-actions">
+              <span>{agents.length} 个登记项 · {readyAgents.length} 个可运行 · {registeredAgents.length} 个待预检</span>
+              <ExplanationDrawer
+                title="宿主预检与任务运行"
+                buttonLabel="预检与运行说明"
+                intro="这里展示适配器配置和真实预检结果。只有“预检读取 · 只读”区域来自实际加载，登记名称、文件路径与类名仍是用户保存的配置。"
+                sections={[
+                  { title: "待预检状态", body: "表示 registry.yaml 中已有配置，但当前后端进程尚未成功加载它。服务重启后登记仍保留，能力缓存不会冒充新的预检结果；源码变化时也需要重新预检。" },
+                  { title: "开始预检会做什么", body: "后端只加载你点击的适配器，执行模块顶层代码、无参构造函数与 preflight，读取真实宿主名、版本、模式、工具、注入能力和兼容任务，并绑定当前源码 SHA-256。不会自动运行实验。" },
+                  { title: "预检通过后能做什么", body: "该配置才成为可运行的被测宿主。选择一个系统列出的兼容任务，核对目标、评价层和故障，再显式点击“运行并查看全过程”；M3 还需选择并冻结真实模型条件。" },
+                  { title: "如何理解失败与认证", body: "预检失败表示协议或能力未满足接入要求，不是 Agent 业务质量分。运行中的 explicit_failure 等可以是有效实验发现；Harness 错误则应与 Agent 判定分开。适配器认证只覆盖所选任务的协议闭环。" },
+                ]}
+                footer="预检不是静态扫描，会执行可信代码。重新预检不会修改登记字段；运行才会创建新的实验四件套，不会改写历史运行。"
+              />
+            </div>
           </div>
           {failedAgents.length > 0 && <Alert type="warning" showIcon title={`${failedAgents.length} 个已登记项当前未通过预检，未纳入可运行列表`} description={failedAgents.map((agent) => `${agent.id}：${agent.error || "预检失败"}`).join("；")} />}
           {registeredAgents.length > 0 && <Alert type="info" showIcon title="服务重启后，登记仍保留，但需要显式预检" description="待预检卡片不会执行任何代码；只有点击对应卡片的“开始预检”才会加载该适配器。" />}
-          {registeredAgents.length + readyAgents.length === 0 ? <Empty description="尚无可用登记项；请先上传适配器并完成真实登记预检" /> : (
+          {registeredAgents.length + readyAgents.length === 0 ? <Empty description="尚无登记项；请先填写适配器配置，再显式预检" /> : (
             <div className="external-agent-grid">
               {[...registeredAgents, ...readyAgents].map((agent) => {
                 const selectedPath = selectedTasks[agent.id] || ""
@@ -345,12 +411,15 @@ export function ExternalAgentsView() {
                     <code className="adapter-entrypoint">{agent.entrypoint}</code>
                     {agent.error && <Alert type="warning" showIcon title={agent.error} />}
                     {agent.capabilities && (
-                      <div className="capability-tags">
-                        <Tag color="blue">{agent.host_name} · v{agent.host_package_version || "未声明"}</Tag>
-                        {agent.capabilities.modes.map((mode) => <Tag key={mode}>{mode}</Tag>)}
-                        {agent.capabilities.injection_points.map((point) => <Tag color="purple" key={point}>{point}</Tag>)}
-                        {agent.capabilities.tools.map((tool) => <Tag color="cyan" key={tool}>工具：{tool}</Tag>)}
-                      </div>
+                      <section className="preflight-capabilities" aria-label={`${agent.id} 预检读取能力`}>
+                        <div className="preflight-capabilities-heading"><strong>预检读取 · 只读</strong><span>以下来自真实加载结果，不是模板或手填字段</span></div>
+                        <div className="capability-tags">
+                          <Tag color="blue">{agent.host_name} · v{agent.host_package_version || "未声明"}</Tag>
+                          {agent.capabilities.modes.map((mode) => <Tag key={mode}>{mode}</Tag>)}
+                          {agent.capabilities.injection_points.map((point) => <Tag color="purple" key={point}>{point}</Tag>)}
+                          {agent.capabilities.tools.map((tool) => <Tag color="cyan" key={tool}>工具：{tool}</Tag>)}
+                        </div>
+                      </section>
                     )}
                     {agent.source_sha256 && <small className="source-hash">源码 SHA-256：<code>{agent.source_sha256}</code></small>}
                     {agent.status === "registered" ? <Alert type="info" showIcon title="尚未加载适配器" description="预检通过后会在这里显示能力、兼容任务和运行入口。" /> : <div className="external-task-picker">
@@ -389,7 +458,7 @@ export function ExternalAgentsView() {
                     </div>}
                     <div className="external-agent-actions">
                       {presetAgentIds.has(agent.id) && <Button icon={<CodeOutlined />} onClick={() => void openSource(agent)}>查看适配器代码</Button>}
-                      <Tooltip title="只读取当前适配器源码并核对版本、能力和兼容任务">
+                      <Tooltip title="会执行当前适配器的模块顶层代码与构造函数，再读取真实版本、能力和兼容任务；不会修改登记字段">
                         <Button type={agent.status === "registered" ? "primary" : "default"} icon={<ReloadOutlined />} loading={busy === `preflight:${agent.id}`} onClick={() => void preflight(agent.id)}>{agent.status === "registered" ? "开始预检" : "重新预检"}</Button>
                       </Tooltip>
                       <Button
@@ -409,6 +478,7 @@ export function ExternalAgentsView() {
             </div>
           )}
         </section>
+        <AdapterCertificationPanel agents={readyAgents} />
       </div>
 
       <Drawer

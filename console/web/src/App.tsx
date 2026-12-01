@@ -9,6 +9,7 @@ import {
   DeploymentUnitOutlined,
   ExperimentOutlined,
   NodeIndexOutlined,
+  ReadOutlined,
   ReloadOutlined,
   SearchOutlined,
   SettingOutlined,
@@ -17,8 +18,10 @@ import { Alert, Button, ConfigProvider, Spin, theme as antdTheme } from "antd"
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router"
 import { api } from "./api"
 import { BackToTop } from "./components/BackToTop"
+import { ConnectionStatus } from "./components/ConnectionStatus"
 import { NavigationPalette } from "./components/NavigationPalette"
-import type { Artifact, ProjectSnapshot } from "./types"
+import { OperationGuide } from "./components/OperationGuide"
+import type { Artifact, HealthResponse, LanceIndexRebuildResponse, ProjectSnapshot } from "./types"
 import { formatDateTime, storedTimeDisplay, type TimeDisplay } from "./utils/dateTime"
 import "./App.css"
 
@@ -75,18 +78,18 @@ const monitorNavigation = [
 ]
 
 const primaryNavigation = [
-  { path: "/monitor", label: "监测", icon: <DashboardOutlined />, load: importMonitorHome },
   { path: "/experiments", label: "实验", icon: <ExperimentOutlined />, load: importExperimentsView },
   { path: "/compare", label: "Agent 对比", icon: <NodeIndexOutlined />, load: importAgentComparisonView },
   { path: "/analysis", label: "分析", icon: <BarChartOutlined />, load: importAnalyticsView },
   { path: "/integrations", label: "接入", icon: <DeploymentUnitOutlined />, load: importExternalAgentsView },
+  { path: "/monitor", label: "监测", icon: <DashboardOutlined />, load: importMonitorHome },
   { path: "/settings", label: "设置", icon: <SettingOutlined />, load: importSettingsView },
 ]
 
 const pageNavigation = [
-  ...primaryNavigation.slice(0, 3),
+  ...primaryNavigation.slice(0, 5),
   ...monitorNavigation,
-  ...primaryNavigation.slice(3),
+  primaryNavigation[5],
 ]
 
 const pageCopy: Record<string, { title: string; subtitle: string; code: string }> = {
@@ -139,7 +142,7 @@ export default function App() {
   const [density, setDensity] = useState<Density>(() => storedValue("faultlattice-density") === "compact" ? "compact" : "comfortable")
   const [defaultPage, setDefaultPage] = useState<DefaultPage>(() => {
     const stored = storedValue("faultlattice-default-page")
-    return stored === "/experiments" || stored === "/compare" || stored === "/analysis" || stored === "/integrations" ? stored : "/monitor"
+    return stored === "/monitor" || stored === "/experiments" || stored === "/compare" || stored === "/analysis" || stored === "/integrations" ? stored : "/experiments"
   })
   const [navigationMode, setNavigationMode] = useState<NavigationMode>(
     () => storedValue("faultlattice-navigation-mode") === "pages" ? "pages" : "domains",
@@ -157,13 +160,17 @@ export default function App() {
   const [autoScrollResults, setAutoScrollResults] = useState(() => storedBoolean("faultlattice-auto-scroll-results", true))
   const [loading, setLoading] = useState(true)
   const [navigationOpen, setNavigationOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [health, setHealth] = useState<HealthResponse | null>(null)
+  const [healthLoading, setHealthLoading] = useState(true)
+  const [healthError, setHealthError] = useState("")
   const [error, setError] = useState("")
   const [artifactError, setArtifactError] = useState("")
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const initialLoad = useRef(false)
   const location = useLocation()
   const navigate = useNavigate()
-  const page = pageCopy[location.pathname] || pageCopy["/monitor"]
+  const page = pageCopy[location.pathname] || pageCopy["/experiments"]
   const isSettings = location.pathname === "/settings"
   const isExperiments = location.pathname === "/experiments"
   const isComparison = location.pathname === "/compare"
@@ -174,6 +181,37 @@ export default function App() {
   const isMonitor = !isStandalone
   const isMonitorHome = location.pathname === "/monitor"
   const motionEnabled = motionPreference === "on" || (motionPreference === "system" && !systemReducedMotion)
+
+  const [lanceIndexBusy, setLanceIndexBusy] = useState(false)
+
+  const loadHealth = useCallback(async () => {
+    setHealthLoading(true)
+    setHealthError("")
+    try {
+      setHealth(await api.health())
+    } catch (reason) {
+      setHealthError(reason instanceof Error ? reason.message : "运行环境状态读取失败")
+    } finally {
+      setHealthLoading(false)
+    }
+  }, [])
+
+  const rebuildLanceIndex = useCallback(async (): Promise<LanceIndexRebuildResponse> => {
+    setLanceIndexBusy(true)
+    setHealthError("")
+    try {
+      const result = await api.rebuildLanceIndex()
+      setHealth(result.health)
+      return result
+    } finally {
+      setLanceIndexBusy(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    // 顶栏状态独立于研发验收与实验历史加载。
+    void loadHealth()
+  }, [loadHealth])
 
   const loadAll = useCallback(async () => {
     setLoading(true)
@@ -198,7 +236,6 @@ export default function App() {
     if (initialLoad.current || isStandalone) return
     initialLoad.current = true
     // 实验与接入页直接读取自己的服务，不等待研发验收；切到监测页时再加载。
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadAll()
   }, [isStandalone, loadAll])
 
@@ -295,7 +332,7 @@ export default function App() {
     setCodeFontSize(13)
     setTimeDisplay("local")
     setDensity("comfortable")
-    setDefaultPage("/monitor")
+    setDefaultPage("/experiments")
     setNavigationMode("domains")
     setRefreshInterval(800)
     setPreloadPages(true)
@@ -354,8 +391,6 @@ export default function App() {
     setAutoScrollResults((value.autoScrollResults as boolean | undefined) ?? true)
   }
 
-  const connectionLabel = error ? "后端连接异常" : data ? "后端服务已连接" : isMonitor ? "正在连接后端" : "本地研发工作区"
-
   return (
     <ConfigProvider theme={antdThemeConfig}>
       <div className="console-shell">
@@ -366,8 +401,8 @@ export default function App() {
             </div>
             <div className="brand-copy"><strong>FaultLattice</strong><span>Agent Reliability Harness</span></div>
           </NavLink>
-          <div className="rail-status" role="status">
-            <span className={error ? "live-dot is-offline" : "live-dot"} />{connectionLabel}
+          <div className="rail-status">
+            <BookOutlined /><span>原始四件套为实验事实源</span>
           </div>
           <nav className={navigationMode === "pages" ? "main-navigation is-expanded" : "main-navigation"} aria-label="控制台主导航">
             {(navigationMode === "pages" ? pageNavigation : primaryNavigation).map((item, index) => (
@@ -397,6 +432,8 @@ export default function App() {
               <p>{page.subtitle}</p>
             </div>
             <div className="refresh-area">
+              <ConnectionStatus health={health} loading={healthLoading} error={healthError} timeDisplay={timeDisplay} lanceIndexBusy={lanceIndexBusy} onRefresh={loadHealth} onRebuildLanceIndex={rebuildLanceIndex} />
+              <Button icon={<ReadOutlined />} onClick={() => setGuideOpen(true)}>操作指南</Button>
               <Button
                 className="navigation-trigger"
                 icon={<SearchOutlined />}
@@ -469,6 +506,12 @@ export default function App() {
                   completionNotifications={completionNotifications}
                   autoScrollResults={autoScrollResults}
                   projectVersion={data?.project.version || "0.1.0"}
+                  health={health}
+                  healthLoading={healthLoading}
+                  healthError={healthError}
+                  lanceIndexBusy={lanceIndexBusy}
+                  onRefreshHealth={loadHealth}
+                  onRebuildLanceIndex={rebuildLanceIndex}
                   onModeChange={setMode}
                   onAccentChange={setAccent}
                   onMotionChange={setMotionPreference}
@@ -525,6 +568,12 @@ export default function App() {
       <NavigationPalette
         open={navigationOpen}
         onClose={() => setNavigationOpen(false)}
+        onNavigate={(path) => navigate(path)}
+      />
+      <OperationGuide
+        pathname={location.pathname}
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
         onNavigate={(path) => navigate(path)}
       />
     </ConfigProvider>

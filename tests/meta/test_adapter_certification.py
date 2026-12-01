@@ -23,12 +23,14 @@ def _workspace(root: Path) -> None:
 
 
 def _register(root: Path, class_name: str = "ReferenceAgent") -> None:
-    ExternalAgentService(root).register(
+    agents = ExternalAgentService(root)
+    agents.register(
         agent_id="external-demo",
         name="认证测试 Agent",
         entrypoint="examples/external_agent/reference_agent.py",
         class_name=class_name,
     )
+    agents.preflight("external-demo")
 
 
 def test_reference_adapter_receives_executable_certification(tmp_path: Path) -> None:

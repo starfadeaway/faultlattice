@@ -26,6 +26,12 @@ from console.server.diagnostics import ParameterDiffService
 from console.server.experiments import AnalysisRequest, ExperimentService
 from console.server.external_agents import ExternalAgentService
 from console.server.observation_wording import ObservationWordingService
+from console.server.quality_workflows import (
+    CertificationRequest,
+    QualityWorkflowService,
+    RepeatedRegressionRequest,
+)
+from console.server.runtime_status import RuntimeStatusService
 from console.server.service import ProjectService
 from faultlattice.errors import ConfigurationError, FaultLatticeError
 
@@ -38,11 +44,13 @@ from run_all import load_env  # noqa: E402
 load_env(ROOT / ".env")
 
 service = ProjectService(ROOT)
+runtime_status_service = RuntimeStatusService(ROOT)
 experiment_service = ExperimentService(ROOT)
 agent_comparison_service = AgentComparisonService(ROOT)
 parameter_diff_service = ParameterDiffService(ROOT)
 observation_wording_service = ObservationWordingService(ROOT)
 external_agent_service = ExternalAgentService(ROOT)
+quality_workflow_service = QualityWorkflowService(ROOT, external_agent_service)
 task_authoring_service = TaskAuthoringService(ROOT, external_agent_service)
 ai_authoring_service = AIAuthoringService(ROOT, task_authoring_service)
 app = FastAPI(title="FaultLattice Console", version="0.1.0")
@@ -100,11 +108,30 @@ class StandardTaskPackRequest(BaseModel):
 
 
 _check_lock = asyncio.Lock()
+_lancedb_rebuild_lock = asyncio.Lock()
 
 
 @app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "project": "FaultLattice"}
+def health() -> dict[str, object]:
+    return runtime_status_service.snapshot()
+
+
+@app.post("/api/index/lancedb/rebuild")
+async def rebuild_lancedb_index() -> dict[str, object]:
+    """显式重建派生索引；健康检查本身永远不调用 embedding 或修改索引。"""
+    async with _lancedb_rebuild_lock:
+        try:
+            return await asyncio.to_thread(runtime_status_service.rebuild_lancedb)
+        except FaultLatticeError as exc:
+            raise HTTPException(
+                status_code=409, detail=runtime_status_service.public_error(exc)
+            ) from exc
+        except Exception as exc:
+            # SDK、文件系统与 LanceDB 异常可能包含密钥、堆栈或绝对路径。
+            raise HTTPException(
+                status_code=500,
+                detail="LanceDB 索引重建发生未预期错误；公开响应已隐藏原始异常，请使用本机 CLI 诊断。",
+            ) from exc
 
 
 @app.get("/api/project")
@@ -315,6 +342,36 @@ def run_external_agent(agent_id: str, request: ExternalAgentRunRequest) -> dict:
             model_option_id=request.model_option_id,
         )
     except FaultLatticeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/api/quality/workflows")
+def quality_workflows() -> dict:
+    try:
+        return quality_workflow_service.workflows()
+    except (FaultLatticeError, OSError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/external-agents/{agent_id}/certify")
+def certify_external_adapter(agent_id: str, request: CertificationRequest) -> dict:
+    try:
+        return quality_workflow_service.certify(agent_id, request.task_paths)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (FaultLatticeError, OSError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/api/quality/repeated-regression")
+def repeated_regression(request: RepeatedRegressionRequest) -> dict:
+    try:
+        return quality_workflow_service.compare(
+            request.baseline_batch, request.current_batch
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (FaultLatticeError, OSError) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 

@@ -27,7 +27,12 @@ def server_is_ready(port: int) -> bool:
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=1) as response:
             payload = json.loads(response.read().decode("utf-8"))
-        return response.status == 200 and payload == {"status": "ok", "project": "FaultLattice"}
+        return (
+            response.status == 200
+            and isinstance(payload, dict)
+            and payload.get("status") == "ok"
+            and payload.get("project") == "FaultLattice"
+        )
     except (OSError, ValueError):
         return False
 

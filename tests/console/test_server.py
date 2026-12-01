@@ -7,6 +7,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+import console.server.app as app_module
 from console.server.app import app
 from console.server.service import ManifestError, ProjectService
 
@@ -154,10 +155,21 @@ def test_public_reports_are_limited_to_indexed_external_markdown(tmp_path: Path)
             service.public_report(path)
 
 
-def test_health_api() -> None:
+def test_health_api(monkeypatch: pytest.MonkeyPatch) -> None:
+    expected = {
+        "status": "ok",
+        "project": "FaultLattice",
+        "checked_at": "2026-12-01T00:00:00+00:00",
+        "services": {
+            "backend": {"status": "connected", "label": "后端服务", "detail": "测试"},
+            "mysql": {"status": "not_configured", "label": "MySQL", "detail": "测试"},
+            "lancedb": {"status": "not_built", "label": "LanceDB", "detail": "测试"},
+        },
+    }
+    monkeypatch.setattr(app_module.runtime_status_service, "snapshot", lambda: expected)
     response = TestClient(app).get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "project": "FaultLattice"}
+    assert response.json() == expected
 
 
 def test_public_report_api_uses_the_registered_index() -> None:
@@ -178,3 +190,83 @@ def test_public_report_api_uses_the_registered_index() -> None:
     assert client.get(
         "/api/public-reports/content", params={"path": "../README.md"}
     ).status_code == 403
+
+
+def test_lancedb_rebuild_api_success_and_sanitized_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    expected = {
+        "record_count": 8,
+        "skipped_count": 2,
+        "skipped_by_reason": {"harness_failed": 2},
+        "scope": {
+            "runs_root": "runs/",
+            "recursive": True,
+            "include_samples": False,
+            "original_artifacts_modified": False,
+        },
+        "model_id": "BAAI/bge-m3",
+        "health": {"status": "ok"},
+    }
+    client = TestClient(app)
+    monkeypatch.setattr(app_module.runtime_status_service, "rebuild_lancedb", lambda: expected)
+    response = client.post("/api/index/lancedb/rebuild")
+    assert response.status_code == 200
+    assert response.json() == expected
+
+    from faultlattice.errors import ConfigurationError
+
+    def configured_failure() -> dict:
+        raise ConfigurationError("缺少 embedding 配置")
+
+    monkeypatch.setattr(
+        app_module.runtime_status_service, "rebuild_lancedb", configured_failure
+    )
+    response = client.post("/api/index/lancedb/rebuild")
+    assert response.status_code == 409
+    assert response.json()["detail"] == "缺少 embedding 配置"
+
+    def unexpected_failure() -> dict:
+        raise RuntimeError("private-api-key and C:/private/stack")
+
+    monkeypatch.setattr(
+        app_module.runtime_status_service, "rebuild_lancedb", unexpected_failure
+    )
+    response = client.post("/api/index/lancedb/rebuild")
+    assert response.status_code == 500
+    assert "private-api-key" not in response.text
+    assert "C:/private" not in response.text
+    assert "未预期错误" in response.json()["detail"]
+
+
+def test_lancedb_rebuild_requests_never_overlap(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+    import threading
+    import time
+
+    active = 0
+    maximum_active = 0
+    calls = 0
+    guard = threading.Lock()
+
+    def rebuild() -> dict:
+        nonlocal active, maximum_active, calls
+        with guard:
+            active += 1
+            calls += 1
+            maximum_active = max(maximum_active, active)
+        time.sleep(0.05)
+        with guard:
+            active -= 1
+        return {"record_count": calls}
+
+    monkeypatch.setattr(app_module.runtime_status_service, "rebuild_lancedb", rebuild)
+
+    async def exercise() -> None:
+        await asyncio.gather(
+            app_module.rebuild_lancedb_index(), app_module.rebuild_lancedb_index()
+        )
+
+    asyncio.run(exercise())
+    assert calls == 2
+    assert maximum_active == 1

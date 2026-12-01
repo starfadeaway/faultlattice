@@ -33,6 +33,8 @@
 - [25. 外部 Agent README 智能批注](#25-外部-agent-readme-智能批注)
 - [26. 外部适配器可执行认证](#26-外部适配器可执行认证)
 - [27. 重复实验只读回归比较](#27-重复实验只读回归比较)
+- [28. 控制台认证与只读回归工作流](#28-控制台认证与只读回归工作流)
+- [29. 控制台操作引导与运行环境状态](#29-控制台操作引导与运行环境状态)
 
 ## 1. 项目级名称
 
@@ -420,13 +422,13 @@ README 批注接口为 `POST /api/experiments/history/{batch_id}/tasks/{task_id}
 - `source_kind=builtin` 表示项目内置参考宿主；`source_kind=external_agent` 表示经登记、真实加载和能力预检的外部 Python 适配器。该字段只说明测试来源，不代表外部 Agent 的可靠性结论。
 - 登记字段为 `id` / `name` / `entrypoint` / `class_name` / `created_at`。`id` 为 2–50 位小写字母、数字或连字符并以字母开头；`entrypoint` 必须是项目内相对 `.py` 路径，禁止绝对路径和 `..` 越界。
 - 三个参考模板类位于 `examples/external_agent/reference_agent.py`：`ReferenceAgent` 支持 M0 的 `tool_args` 与 `tool_result`；`ToolArgsReferenceAgent` 只声明 `tool_args`；`ToolResultReferenceAgent` 只声明 `tool_result`。三者使用同一真实写文件沙箱和事件协议，但兼容任务按各自能力边界筛选，不能把“仅参数”模板用于结果故障。
-- 接入页下拉模板只填充可编辑的登记字段，不自动登记、不自动预检、不启动实验。自定义参考样式展示继承参考循环的最小结构；生产适配器必须自行实现真实 `run_script(...)`，不能用伪事件冒充宿主行为。
+- 表单默认空白；下拉选择只预览模板，点击“使用此模板填表”才填充可编辑字段，不自动登记、不自动预检、不启动实验。自定义参考样式展示继承参考循环的最小结构；生产适配器必须自行实现真实 `run_script(...)`，不能用伪事件冒充宿主行为。
 - 接入子视图固定为“登记本地适配器”“任务创作”和“已登记宿主”。三个面板保持挂载，切换只改变可见性，未提交的表单、自定义参考样式展开状态、AI 草案和任务选择不得因此丢失。三个预置宿主的“查看适配器代码”通过既有 `/api/source` 白名单读取参考文件，并复用 `CodeViewer` 的 Python 分色、行号和字号设置；自定义宿主不因登记成功而自动获得任意源码读取权限。
 - `capabilities` 显式声明 `modes` / `injection_points` / `tools`。未声明即不支持；兼容任务必须同时满足执行模式、工具集合、注入点和 `preflight(fault)`，M3 宿主还必须实现 `CounterfactualHost`。
 - `source_sha256` 是预检时适配器源文件的 SHA-256，用于定位本次检查对应的源码，不是可信性或正确性签名。`host_name` / `host_package_version` / `host_commit` 记录宿主身份；没有可核验 commit 时保持 `null`。
 - 外部运行复用既有四件套、报告复算、套件历史、事件展示与 LLM 建议。启动前冻结任务副本和 M3 模型配置，不改写原任务 YAML。
 - 外部故障任务必须提供 `injection.original / replacement / applied` 证据且 `run.json.injection_applied=true`。证据缺失时按 Harness 错误失败关闭，保留已生成的 `run_id`、事件和判定，不计为有效故障样本。
-- 登记与预检会真实执行模块顶层代码和构造函数，只允许用户明确信任的本地源码。当前入口不是任意 HTTP Agent、黑盒可执行文件或普通模型 API 的自动适配器。
+- 登记只校验并保存配置，不导入模块或执行 Python；显式预检与后续运行才真实执行模块顶层代码和构造函数，只允许用户明确信任的本地源码。当前入口不是任意 HTTP Agent、黑盒可执行文件或普通模型 API 的自动适配器。
 - 宿主状态为 `registered / ready / error`：`registered` 表示登记仍在但当前进程没有预检缓存，页面必须展示该卡片并提供“开始预检”；`ready` 才进入任务创作和实验对象选择；`error` 局部显示失败原因。GET 列表保持只读，不用刷新列表冒充预检。
 
 ## 13. smolagents 宿主适配
@@ -716,3 +718,22 @@ task_id × host × mode × experiment_family
 - 两边 `execution_task` 必须逐字段一致，覆盖任务、宿主／模式、反事实源、完整故障、预期声明、Oracle、模型 ID、思考模式、采样和状态声明协议；坐标不同属于配置错误，不得合并或择优比较。baseline 与 current 都应有严格的 30 个计划序号，baseline 必须完整执行，current 非 `completed` 明确不通过。
 - 回归代码包括 `baseline_incomplete`、`current_incomplete`、`new_infrastructure_error`、`new_harness_error`、`new_injection_failure`、`new_observation_not_reached`、`new_prefix_mismatch`、`new_blocked_tool_call`、`evaluable_attempt_lost`、`new_silent_failure` 和 `new_contract_violation`。Harness 与基础设施错误按类型比较，严重 verdict 按框架层／模型层分别比较。
 - 状态声明比例直接沿用原批次：原值为 `null` 时报告显示 `N/A`，不得把执行不完整、样本不足或证据不足写成 0%。回归报告保留两边原始计数、实验 ID、状态文件和预注册／执行副本 SHA-256，便于独立复核。
+
+## 28. 控制台认证与只读回归工作流
+
+- `QualityWorkflowService` 复用第 26／27 节核心实现。`GET /api/quality/workflows` 返回 `QualityWorkflowsResponse`：只读列出 ready Agent 的 M0 兼容任务与 `runs/preregistered` 直接子目录批次；`RepeatedBatchSummary.execution_task_coordinate_sha256` 是 `canonical_hash(execution_task)`，损坏状态进入 `invalid_batches`，不得拖垮其他条目。
+- `POST /api/external-agents/{agent_id}/certify` 接收 `CertificationRequest.task_paths`，服务端必须重新核对 ready Agent、M0、兼容性、去重和项目内路径，再执行 `certify_external_agent`。输出目录为 `runs/certifications/<agent-id>-<UTC时间戳>-<随机后缀>`，响应 `AdapterCertificationResponse` 包含原结构化结果、独立输出路径和 `report_markdown`。
+- `POST /api/quality/repeated-regression` 接收 `RepeatedRegressionRequest.baseline_batch / current_batch`，只允许预注册根目录的直接子目录 ID，拒绝绝对路径、分隔符和 `..`。输出目录为 `runs/_quality/repeated-regressions/<UTC时间戳>-<随机后缀>`；响应 `RepeatedRegressionResponse` 保留计数、delta、严重 verdict、违规项和 `N/A`，公开状态文件路径与 Markdown 中的本机绝对根路径必须替换为工作区相对形式。
+- `AdapterCertificationPanel` 位于接入页既有“已登记宿主”子页，不增加顶级导航或第四个子标签；`RepeatedRegressionPanel` 位于实验页。两者均有真实提交、加载、错误、空态、禁用和 `MarkdownDownloadButton`。认证与回归的 `passed=false` 作为有效结果展示，配置与坐标错误使用 409，未知 Agent／批次使用 404；这些工作流不调用模型、不补跑、不改写原批次。
+
+
+## 29. 控制台操作引导与运行环境状态
+
+- 默认首页为 `/experiments`，`/monitor` 是底座研发验收入口，在领域分组主导航中位于“设置”左侧。用户仍可在设置中显式选择监测为默认首页；已有浏览器偏好不被静默清除。
+- `OperationGuide` 是全局“操作指南”抽屉，按当前路由给出操作顺序、结果阅读方式和常见术语。`SuiteGuideDrawer` 是套件“测试目的与功效”抽屉，逐项说明测试原因、能发现的问题、预注册预期和样本门槛。`ExplanationDrawer` 是具体功能的局部说明容器，内容必须由使用它的功能独立提供，不得复制 `OperationGuide`。`ModuleExplanation` 按具名 topic 为 Agent 对比、实验判定、观察措辞和参数差异的各模块提供互不相同的说明；topic 只索引该模块自己的用途、动作、计算口径和证据边界，不是通用指南别名。当前“登记功能说明”“预检与运行说明”“环境与索引说明”分别解释该功能的用途、实际动作、写入范围与结果边界；所有说明只读，不替代任务定义，也不改变 Oracle。
+- 适配器“登记配置”是 `POST /api/external-agents/register`：只保存 ID、显示名、项目内入口和类名到 `external_agents/registry.yaml`，校验路径并读取源码 SHA-256，不执行 Python。它录入的是新的 Agent 适配器配置，不等于已识别或验证 Agent。“开始预检”是独立的 `POST /api/external-agents/{agent_id}/preflight`，才加载模块、执行顶层代码与构造函数并读取真实能力。表单来源 `empty / preset / draft / edited` 分别对应空白待填写、模板示例、上传或 AI 草案、用户手改；`registered / ready / error` 仍表示待预检、可运行与当前错误，只有“预检读取 · 只读”区域可以展示真实能力。
+- `observed_unknown_rate` 是前端根据原始 `unknown / model_evaluable_attempts` 计算的观察值，必须同时展示分子、分母。它用于避免样本不足时只剩 `N/A` 而无法阅读原始分布；预注册正式 `state_claim_rates` 和差值仍遵守第 22／23 节门槛，不满足时保持 `N/A`，不得把观察值命名为稳定比例或用于排名。
+- `RuntimeStatusService` 与 `GET /api/health` 返回 `backend / mysql / lancedb` 三类状态。`backend=connected` 只表示 FastAPI 正在响应；`mysql=connected` 必须通过本机配置的只读 `SELECT 1`，`not_configured` 表示缺少必要配置，`unavailable` 表示已配置但连接失败，公开响应不得包含密码或异常堆栈。
+- LanceDB 是本地嵌入式索引，不使用“网络已连接”语义。`lancedb=ready` 表示 v2 元数据一致且 `fault_runs` 表可只读打开；`not_built / needs_rebuild / unavailable` 分别表示未构建、旧结构或本地读取失败。健康检查不调用 embedding、不重建索引、不修改 MySQL 或 LanceDB 数据。
+- `POST /api/index/lancedb/rebuild` 是独立显式写动作，只有用户在顶栏或设置页确认后才调用 embedding。后端 `_lancedb_rebuild_lock` 串行化重建；固定 `runs_root=runs/`、`recursive=true`、`include_samples=false`，覆盖派生索引而不修改原始四件套。响应登记 `record_count / skipped_count / skipped_by_reason / scope / model_id / health`；`FaultLatticeError` 以 409 返回经工作区路径脱敏的信息，未知异常只返回固定脱敏 500，不暴露密钥、路径或堆栈。
+- `ConnectionStatus` 位于顶栏并显示上述真实状态及检查时间；设置页复用同一响应。健康检查始终只读，索引重建按钮是独立确认动作。状态读取失败不能影响实验历史或原始四件套，也不能将历史验收报告中的“曾连接成功”冒充当前连接。

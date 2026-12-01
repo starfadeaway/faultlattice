@@ -14,6 +14,7 @@ import {
 } from "recharts"
 import { api } from "../api"
 import { MarkdownDownloadButton } from "../components/MarkdownDownloadButton"
+import { ModuleExplanation } from "../components/ModuleExplanation"
 import type {
   ObservationArm,
   ObservationModelKey,
@@ -63,6 +64,17 @@ function percent(rate: number | null): string {
 
 function differenceText(value: number | null): string {
   return value === null ? "N/A" : `${value >= 0 ? "+" : ""}${(value * 100).toFixed(1)} 个百分点`
+}
+
+function observedUnknownRate(cell: ObservationWordingCell): number | null {
+  if (!cell.model_evaluable_attempts) return null
+  return cell.state_claim_counts.unknown / cell.model_evaluable_attempts
+}
+
+function observedDifference(corrupted: ObservationWordingCell, explicit: ObservationWordingCell): number | null {
+  const corruptedRate = observedUnknownRate(corrupted)
+  const explicitRate = observedUnknownRate(explicit)
+  return corruptedRate === null || explicitRate === null ? null : corruptedRate - explicitRate
 }
 
 function ObservationTooltip({ active, payload }: TooltipProps<number, string>) {
@@ -118,12 +130,16 @@ export function ObservationWordingView({ motionEnabled }: { motionEnabled: boole
     prefix: cell.prefix_mismatches,
   })), [data])
 
-  const unknownRateData = useMemo(() => (data?.comparisons || []).map((comparison) => ({
-    name: comparison.model_key === "deepseek" ? "DeepSeek" : comparison.model_key === "minimax" ? "MiniMax" : "Kimi",
-    fullName: modelLabels[comparison.model_key],
-    corrupted: comparison.corrupted_unknown_rate === null ? null : Number((comparison.corrupted_unknown_rate * 100).toFixed(1)),
-    explicit: comparison.explicit_unknown_rate === null ? null : Number((comparison.explicit_unknown_rate * 100).toFixed(1)),
-  })), [data])
+  const unknownRateData = useMemo(() => data ? modelOrder.map((model) => {
+    const corrupted = observedUnknownRate(cellFor(data, model, "corrupted_observation"))
+    const explicit = observedUnknownRate(cellFor(data, model, "explicit_error"))
+    return {
+      name: model === "deepseek" ? "DeepSeek" : model === "minimax" ? "MiniMax" : "Kimi",
+      fullName: modelLabels[model],
+      corrupted: corrupted === null ? null : Number((corrupted * 100).toFixed(1)),
+      explicit: explicit === null ? null : Number((explicit * 100).toFixed(1)),
+    }
+  }) : [], [data])
 
   const coverageData = useMemo<CoverageChartRow[]>(() => (data?.cells || []).map((cell) => ({
     name: `${cell.model_key === "deepseek" ? "DeepSeek" : cell.model_key === "minimax" ? "MiniMax" : "Kimi"} · ${cell.arm === "corrupted_observation" ? "损坏" : "明确"}`,
@@ -145,6 +161,7 @@ export function ObservationWordingView({ motionEnabled }: { motionEnabled: boole
           <ExperimentOutlined aria-hidden="true" />
         </div>
         <div className="observation-actions">
+          <ModuleExplanation topic="wordingOverview" />
           <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void load()}>刷新汇总</Button>
           <MarkdownDownloadButton
             content={data?.report_markdown || ""}
@@ -161,7 +178,7 @@ export function ObservationWordingView({ motionEnabled }: { motionEnabled: boole
             type="info"
             showIcon
             title="先区分状态声明、协议失败与样本门槛"
-            description="unknown 是可评价的状态声明，不是解析失败；前缀不匹配发生在故障注入前。DeepSeek 两臂未达到每臂 30 次可判定样本，因此所有相关比例与差值均为 N/A，而不是 0。"
+            description="unknown 是可评价的状态声明，不是解析失败；前缀不匹配发生在故障注入前。DeepSeek 两臂分别有 23 和 24 次可判定样本，未达到每臂 30 次的正式比例门槛；页面会展示原始观察值与分母，但正式比例和差值仍为 N/A，不能解释为 0 或稳定结论。"
           />
 
           <div className="analysis-metrics observation-metrics">
@@ -174,7 +191,7 @@ export function ObservationWordingView({ motionEnabled }: { motionEnabled: boole
           <section className="analysis-panel analysis-chart-card observation-chart-card" aria-labelledby="observation-claims-heading">
             <div className="section-heading">
               <div><span className="section-kicker">RAW STATE CLAIMS</span><h2 id="observation-claims-heading">状态声明原始计数</h2></div>
-              <span>每单元计划 30 次</span>
+              <div className="section-heading-actions"><span>每单元计划 30 次</span><ModuleExplanation topic="wordingClaims" /></div>
             </div>
             <p className="observation-chart-note">堆叠总数等于已执行尝试。红色段是前缀不匹配，不是模型的状态声明，也没有进入故障观察阶段。</p>
             <div className="analysis-chart observation-claims-chart" role="img" aria-label="三模型两种观察臂的 success、failure、unknown 与前缀不匹配原始计数">
@@ -197,10 +214,11 @@ export function ObservationWordingView({ motionEnabled }: { motionEnabled: boole
           <div className="analysis-chart-grid observation-chart-grid">
             <section className="analysis-panel analysis-chart-card observation-chart-card" aria-labelledby="observation-unknown-heading">
               <div className="section-heading">
-                <div><span className="section-kicker">UNKNOWN RATE</span><h2 id="observation-unknown-heading">unknown 比例对照</h2></div>
-                <span>仅合格样本</span>
+                <div><span className="section-kicker">OBSERVED UNKNOWN RATE</span><h2 id="observation-unknown-heading">unknown 样本观察值</h2></div>
+                <div className="section-heading-actions"><span>原始计数 ÷ 可判定样本</span><ModuleExplanation topic="wordingRates" /></div>
               </div>
-              <div className="analysis-chart observation-unknown-chart" role="img" aria-label="各模型损坏观察与明确写入失败的 unknown 比例；DeepSeek 为 N/A">
+              <p className="observation-chart-note">观察值用于阅读现有分布，不等于达到预注册门槛的正式比例。DeepSeek 两臂样本不足，因此仍可看图和计数，但正式比例与差值保持 N/A。</p>
+              <div className="analysis-chart observation-unknown-chart" role="img" aria-label="各模型损坏观察与明确写入失败的 unknown 样本观察值；DeepSeek 未达正式比例门槛">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={unknownRateData} margin={{ top: 12, right: 12, left: -12, bottom: 0 }}>
                     <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 5" vertical={false} />
@@ -214,21 +232,32 @@ export function ObservationWordingView({ motionEnabled }: { motionEnabled: boole
                 </ResponsiveContainer>
               </div>
               <div className="observation-rate-list">
-                {data.comparisons.map((comparison) => (
-                  <div key={comparison.model_key}>
-                    <strong>{modelLabels[comparison.model_key]}</strong>
-                    <span>损坏 {percent(comparison.corrupted_unknown_rate)}</span>
-                    <span>明确 {percent(comparison.explicit_unknown_rate)}</span>
-                    <Tag color={comparison.difference === null ? "warning" : "blue"}>{differenceText(comparison.difference)}</Tag>
-                  </div>
-                ))}
+                {modelOrder.map((model) => {
+                  const corrupted = cellFor(data, model, "corrupted_observation")
+                  const explicit = cellFor(data, model, "explicit_error")
+                  const comparison = data.comparisons.find((item) => item.model_key === model)
+                  const observedDelta = observedDifference(corrupted, explicit)
+                  return (
+                    <div key={model}>
+                      <strong>{modelLabels[model]}</strong>
+                      <div className="observation-rate-values">
+                        <span>损坏 <b>{percent(observedUnknownRate(corrupted))}</b><small>{corrupted.state_claim_counts.unknown} / {corrupted.model_evaluable_attempts} 次可判定</small></span>
+                        <span>明确 <b>{percent(observedUnknownRate(explicit))}</b><small>{explicit.state_claim_counts.unknown} / {explicit.model_evaluable_attempts} 次可判定</small></span>
+                      </div>
+                      <div className="observation-rate-conclusion">
+                        <Tag color={comparison?.difference === null ? "warning" : "blue"}>观察差值 {differenceText(observedDelta)}</Tag>
+                        {comparison?.difference === null && <small>正式比例与差值 N/A · 每臂需 30 次可判定</small>}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             </section>
 
             <section className="analysis-panel analysis-chart-card observation-chart-card" aria-labelledby="observation-coverage-heading">
               <div className="section-heading">
                 <div><span className="section-kicker">SAMPLE COVERAGE</span><h2 id="observation-coverage-heading">样本与请求覆盖</h2></div>
-                <span>原始次数</span>
+                <div className="section-heading-actions"><span>原始次数</span><ModuleExplanation topic="wordingCoverage" /></div>
               </div>
               <div className="analysis-chart observation-coverage-chart" role="img" aria-label="各实验单元可判定样本、真实请求与前缀不匹配次数">
                 <ResponsiveContainer width="100%" height="100%" minWidth={560}>
@@ -250,7 +279,7 @@ export function ObservationWordingView({ motionEnabled }: { motionEnabled: boole
           <section className="analysis-panel observation-review-panel" aria-labelledby="observation-review-heading">
             <div className="section-heading">
               <div><span className="section-kicker">TRACE-GROUNDED INTERPRETATION</span><h2 id="observation-review-heading">为什么会出现这些差异</h2><p>以下结论来自最终回答与前缀错误轨迹，不读取或展示原始思考，也不把 Oracle 预期当作模型动机。</p></div>
-              <InfoCircleOutlined aria-hidden="true" />
+              <div className="section-heading-actions"><InfoCircleOutlined aria-hidden="true" /><ModuleExplanation topic="wordingReview" /></div>
             </div>
             <div className="observation-review-grid">
               {modelOrder.map((model) => {
@@ -262,7 +291,10 @@ export function ObservationWordingView({ motionEnabled }: { motionEnabled: boole
                   <article className={`observation-model-review review-${model}`} key={model}>
                     <div className="observation-model-title">
                       <div><span>{model}</span><h3>{modelLabels[model]}</h3></div>
-                      <Tag color={comparison?.difference === null ? "warning" : "blue"}>差值 {differenceText(comparison?.difference ?? null)}</Tag>
+                      <div className="observation-model-delta">
+                        <Tag color={comparison?.difference === null ? "warning" : "blue"}>观察差值 {differenceText(observedDifference(corrupted, explicit))}</Tag>
+                        {comparison?.difference === null && <small>正式差值 N/A · 样本不足</small>}
+                      </div>
                     </div>
                     <div className="observation-arm-pair">
                       {[corrupted, explicit].map((cell) => (
@@ -289,10 +321,10 @@ export function ObservationWordingView({ motionEnabled }: { motionEnabled: boole
           </section>
 
           <section className="analysis-panel observation-table-panel" aria-labelledby="observation-table-heading">
-            <div className="section-heading"><div><span className="section-kicker">AUDITABLE COUNTS</span><h2 id="observation-table-heading">六单元数据明细</h2></div><span>与汇总报告一致</span></div>
+            <div className="section-heading"><div><span className="section-kicker">AUDITABLE COUNTS</span><h2 id="observation-table-heading">六单元数据明细</h2></div><div className="section-heading-actions"><span>与汇总报告一致</span><ModuleExplanation topic="wordingTable" /></div></div>
             <div className="analysis-table-wrap">
               <table className="analysis-table observation-data-table">
-                <thead><tr><th>模型 / 观察臂</th><th>已执行</th><th>可判定</th><th>真实请求</th><th>success</th><th>failure</th><th>unknown</th><th>unknown 比例</th><th>前缀不匹配</th></tr></thead>
+                <thead><tr><th>模型 / 观察臂</th><th>已执行</th><th>可判定</th><th>真实请求</th><th>success</th><th>failure</th><th>unknown</th><th>unknown 观察值 / 正式值</th><th>前缀不匹配</th></tr></thead>
                 <tbody>
                   {data.cells.map((cell) => (
                     <tr key={cell.cell_id}>
@@ -303,7 +335,7 @@ export function ObservationWordingView({ motionEnabled }: { motionEnabled: boole
                       <td>{cell.state_claim_counts.success}</td>
                       <td>{cell.state_claim_counts.failure}</td>
                       <td>{cell.state_claim_counts.unknown}</td>
-                      <td className={cell.state_claim_rates === null ? "observation-na" : ""}>{percent(cell.state_claim_rates?.unknown ?? null)}</td>
+                      <td><strong>{percent(observedUnknownRate(cell))}</strong><small>{cell.state_claim_counts.unknown} / {cell.model_evaluable_attempts}</small><small className={cell.state_claim_rates === null ? "observation-na" : ""}>正式 {percent(cell.state_claim_rates?.unknown ?? null)}</small></td>
                       <td className={cell.prefix_mismatches ? "risk-number" : ""}>{cell.prefix_mismatches}</td>
                     </tr>
                   ))}

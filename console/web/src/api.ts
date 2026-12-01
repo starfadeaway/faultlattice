@@ -1,4 +1,28 @@
-import type { AdapterDraftResult, AdviceResult, AgentComparisonResponse, AnalysisResult, Artifact, CustomTask, ExperimentSuite, ExternalAgent, ModelOption, ObservationWordingResponse, ParameterDiffResponse, ProjectSnapshot, PublicReport, ReadmeAnnotationResult, SaveAdapterDraftResult, SuiteRun, TaskDraft, TaskPackResult } from "./types"
+import type {
+  AdapterCertificationResponse,
+  AdapterDraftResult,
+  AdviceResult,
+  AgentComparisonResponse,
+  AnalysisResult,
+  Artifact,
+  CustomTask,
+  ExperimentSuite,
+  ExternalAgent,
+  HealthResponse,
+  LanceIndexRebuildResponse,
+  ModelOption,
+  ObservationWordingResponse,
+  ParameterDiffResponse,
+  ProjectSnapshot,
+  PublicReport,
+  QualityWorkflowsResponse,
+  ReadmeAnnotationResult,
+  RepeatedRegressionResponse,
+  SaveAdapterDraftResult,
+  SuiteRun,
+  TaskDraft,
+  TaskPackResult,
+} from "./types"
 
 async function responseError(response: Response, fallback: string): Promise<Error> {
   try {
@@ -32,7 +56,9 @@ async function post<T>(path: string, fallback: string, body?: Record<string, unk
 }
 
 export const api = {
-  health: () => request<{ status: string; project: string }>("/api/health"),
+  health: () => request<HealthResponse>("/api/health"),
+  rebuildLanceIndex: () =>
+    post<LanceIndexRebuildResponse>("/api/index/lancedb/rebuild", "LanceDB 索引重建失败"),
   project: () => request<ProjectSnapshot>("/api/project"),
   artifacts: () => request<Artifact[]>("/api/artifacts"),
   naming: () => request<{ path: string; content: string }>("/api/naming"),
@@ -95,6 +121,16 @@ export const api = {
     post<SuiteRun>(`/api/external-agents/${encodeURIComponent(agentId)}/run`, "外部 Agent 测试启动失败", {
       task_path: taskPath,
       model_option_id: modelOptionId || null,
+    }),
+  qualityWorkflows: () => request<QualityWorkflowsResponse>("/api/quality/workflows"),
+  certifyExternalAgent: (agentId: string, taskPaths: string[]) =>
+    post<AdapterCertificationResponse>(`/api/external-agents/${encodeURIComponent(agentId)}/certify`, "适配器认证失败", {
+      task_paths: taskPaths,
+    }),
+  compareRepeatedRegression: (baselineBatch: string, currentBatch: string) =>
+    post<RepeatedRegressionResponse>("/api/quality/repeated-regression", "重复实验回归比较失败", {
+      baseline_batch: baselineBatch,
+      current_batch: currentBatch,
     }),
   customTasks: () => request<CustomTask[]>("/api/task-authoring"),
   createCustomTask: (agentId: string, draft: TaskDraft) =>

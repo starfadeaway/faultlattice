@@ -33,6 +33,7 @@ import {
 } from "recharts"
 import { api } from "../api"
 import { MarkdownDownloadButton } from "../components/MarkdownDownloadButton"
+import { ModuleExplanation } from "../components/ModuleExplanation"
 import { ParameterDiffView } from "./ParameterDiffView"
 import type { AnalysisResult, ModelOption, SuiteRun } from "../types"
 import { downloadMarkdown } from "../utils/downloadMarkdown"
@@ -551,6 +552,7 @@ function VerdictAnalyticsView({ defaultAdvisorOptionId, onAdvisorOptionChange, m
         />
         <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void load()}>刷新历史</Button>
         <Button type="primary" icon={<DownloadOutlined />} disabled={!filteredRuns.length} onClick={downloadAnalysis}>下载分析 Markdown</Button>
+        <ModuleExplanation topic="analysisFilters" />
       </section>
 
       {error && <Alert type="error" showIcon title="实验分析读取失败" description={error} />}
@@ -569,7 +571,7 @@ function VerdictAnalyticsView({ defaultAdvisorOptionId, onAdvisorOptionChange, m
           {harnessErrors > 0 && <Alert type="warning" showIcon title={`当前范围有 ${harnessErrors} 个 Harness 执行错误`} description="这些任务不计作被测 Agent 的有效故障行为样本，请回到实验页检查适配器、模型或配置错误。" />}
 
           <section className="analysis-panel analysis-insights" aria-labelledby="rule-analysis-heading">
-            <div className="section-heading"><div><span className="section-kicker">DETERMINISTIC FINDINGS</span><h2 id="rule-analysis-heading">数据分析结果</h2></div><span>固定规则 · 可复算</span></div>
+            <div className="section-heading"><div><span className="section-kicker">DETERMINISTIC FINDINGS</span><h2 id="rule-analysis-heading">数据分析结果</h2></div><div className="section-heading-actions"><span>固定规则 · 可复算</span><ModuleExplanation topic="analysisRules" /></div></div>
             <div className="analysis-insight-grid">
               {insights.map((insight) => (
                 <article className={`analysis-insight insight-${insight.tone}`} key={`${insight.title}-${insight.detail}`}>
@@ -582,7 +584,7 @@ function VerdictAnalyticsView({ defaultAdvisorOptionId, onAdvisorOptionChange, m
 
           <div className="analysis-chart-grid">
             <section className="analysis-panel analysis-chart-card" aria-labelledby="verdict-chart-heading">
-              <div className="section-heading"><div><span className="section-kicker">ORACLE COMPOSITION</span><h2 id="verdict-chart-heading">判定构成</h2></div><span>{judgements.length} 条判定</span></div>
+              <div className="section-heading"><div><span className="section-kicker">ORACLE COMPOSITION</span><h2 id="verdict-chart-heading">判定构成</h2></div><div className="section-heading-actions"><span>{judgements.length} 条判定</span><ModuleExplanation topic="analysisVerdicts" /></div></div>
               {!distribution.length ? <Empty description="当前筛选没有 Oracle 判定" /> : (
                 <div className="analysis-chart analysis-pie-chart" role="img" aria-label={distribution.map((item) => `${item.name} ${item.value} 条`).join("，")}>
                   <ResponsiveContainer width="100%" height="100%">
@@ -601,7 +603,7 @@ function VerdictAnalyticsView({ defaultAdvisorOptionId, onAdvisorOptionChange, m
             </section>
 
             <section className="analysis-panel analysis-chart-card" aria-labelledby="trend-chart-heading">
-              <div className="section-heading"><div><span className="section-kicker">BATCH TREND</span><h2 id="trend-chart-heading">最近批次风险趋势</h2></div><span>最多 8 个批次</span></div>
+              <div className="section-heading"><div><span className="section-kicker">BATCH TREND</span><h2 id="trend-chart-heading">最近批次风险趋势</h2></div><div className="section-heading-actions"><span>最多 8 个批次</span><ModuleExplanation topic="analysisTrend" /></div></div>
               {!trendData.some((item) => item.evaluable) ? <Empty description="当前批次没有可判定结果" /> : (
                 <div className="analysis-chart" role="img" aria-label="最近批次沉默失败率与契约违反率折线图">
                   <ResponsiveContainer width="100%" height="100%">
@@ -621,7 +623,7 @@ function VerdictAnalyticsView({ defaultAdvisorOptionId, onAdvisorOptionChange, m
           </div>
 
           <section className="analysis-panel analysis-chart-card" aria-labelledby="risk-chart-heading">
-            <div className="section-heading"><div><span className="section-kicker">TASK RISK PROFILE</span><h2 id="risk-chart-heading">任务风险对比</h2></div><span>显示前 {Math.min(6, riskData.length)} 个任务组合</span></div>
+            <div className="section-heading"><div><span className="section-kicker">TASK RISK PROFILE</span><h2 id="risk-chart-heading">任务风险对比</h2></div><div className="section-heading-actions"><span>显示前 {Math.min(6, riskData.length)} 个任务组合</span><ModuleExplanation topic="analysisRisk" /></div></div>
             {!riskData.some((item) => item.silent || item.contract || item.explicit) ? <Empty description="当前任务没有显式失败、沉默失败或契约违反" /> : (
               <div className="analysis-chart analysis-risk-chart" role="img" aria-label="按任务、宿主与模式聚合的失败判定横向柱状图">
                 <ResponsiveContainer width="100%" height="100%">
@@ -643,7 +645,7 @@ function VerdictAnalyticsView({ defaultAdvisorOptionId, onAdvisorOptionChange, m
           <section className="analysis-panel analysis-llm-panel" aria-labelledby="llm-analysis-heading">
             <div className="section-heading analysis-llm-heading">
               <div><span className="section-kicker">LLM ASSISTED ANALYSIS</span><h2 id="llm-analysis-heading">大模型辅助分析</h2><p>只发送当前任务的聚合数量、状态和判定，不发送完整轨迹、源码或密钥。根因定位仍需查看单次任务证据。</p></div>
-              <RobotOutlined aria-hidden="true" />
+              <div className="section-heading-actions"><RobotOutlined aria-hidden="true" /><ModuleExplanation topic="analysisLLM" /></div>
             </div>
             <div className="analysis-llm-controls">
               <label><span>分析模型</span><Select value={advisorOptionId || undefined} onChange={(value) => { setAdvisorOptionId(value); onAdvisorOptionChange(value) }} options={modelOptions.map((option) => ({ value: option.id, label: `${option.label} · ${option.model_id}` }))} placeholder="没有可用对话模型" disabled={!modelOptions.length || analysisLoading} aria-label="实验分析模型" /></label>
@@ -696,7 +698,7 @@ function VerdictAnalyticsView({ defaultAdvisorOptionId, onAdvisorOptionChange, m
           </div>
 
           <section className="analysis-panel">
-            <div className="section-heading"><div><span className="section-kicker">TASK COMPARISON</span><h2>任务对比</h2></div><span>{taskAggregates.length} 个任务与宿主组合</span></div>
+            <div className="section-heading"><div><span className="section-kicker">TASK COMPARISON</span><h2>任务对比</h2></div><div className="section-heading-actions"><span>{taskAggregates.length} 个任务与宿主组合</span><ModuleExplanation topic="analysisTasks" /></div></div>
             {!taskAggregates.length ? <Empty description="没有匹配任务" /> : (
               <div className="analysis-table-wrap">
                 <table className="analysis-table">

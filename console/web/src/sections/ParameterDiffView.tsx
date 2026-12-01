@@ -21,6 +21,7 @@ import {
 } from "recharts"
 import { api } from "../api"
 import { CodeViewer } from "../components/CodeViewer"
+import { ModuleExplanation } from "../components/ModuleExplanation"
 import type {
   ParameterComparisonGroup,
   ParameterDifferenceType,
@@ -478,6 +479,7 @@ export function ParameterDiffView({ motionEnabled }: { motionEnabled: boolean })
         <Select value={type} onChange={setType} options={typeOptions} aria-label="筛选参数差异类型" />
         <Select value={stage} onChange={setStage} options={stageOptions} aria-label="筛选诊断阶段" />
         <div className="parameter-filter-actions">
+          <ModuleExplanation topic="parameterFilters" />
           <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void load()}>刷新证据</Button>
           <Button
             type="primary"
@@ -511,7 +513,7 @@ export function ParameterDiffView({ motionEnabled }: { motionEnabled: boolean })
                 <section className="analysis-panel parameter-comparison-card" aria-labelledby="parameter-model-chart-heading">
                   <div className="section-heading">
                     <div><span className="section-kicker">MODEL × PARAMETER RESULT</span><h2 id="parameter-model-chart-heading">模型参数结果构成</h2></div>
-                    <span>原始次数</span>
+                    <div className="section-heading-actions"><span>原始次数</span><ModuleExplanation topic="parameterModel" /></div>
                   </div>
                   <p className="parameter-section-note">堆叠柱只表示当前筛选下的请求数量；精确匹配不等于业务成功，也不参与 Oracle 统计。</p>
                   <div className="analysis-chart parameter-model-chart" role="img" aria-label={modelCoverage.map((item) => `${item.modelId} ${item.records} 次`).join("，")}>
@@ -542,7 +544,7 @@ export function ParameterDiffView({ motionEnabled }: { motionEnabled: boolean })
                 <section className="analysis-panel parameter-comparison-card" aria-labelledby="parameter-coverage-heading">
                   <div className="section-heading">
                     <div><span className="section-kicker">COVERAGE, NOT RANKING</span><h2 id="parameter-coverage-heading">模型覆盖</h2></div>
-                    <span>{modelCoverage.length} 个模型</span>
+                    <div className="section-heading-actions"><span>{modelCoverage.length} 个模型</span><ModuleExplanation topic="parameterCoverage" /></div>
                   </div>
                   <p className="parameter-section-note">差异请求 = 非精确匹配；各模型覆盖条件与阶段不同，因此不计算统一成功率。</p>
                   <div className="parameter-coverage-list">
@@ -564,7 +566,7 @@ export function ParameterDiffView({ motionEnabled }: { motionEnabled: boolean })
               <section className="analysis-panel parameter-rule-panel" aria-labelledby="parameter-rule-heading">
                 <div className="section-heading">
                   <div><span className="section-kicker">RULE-BASED READING</span><h2 id="parameter-rule-heading">中文规则分析</h2></div>
-                  <span>不调用大模型</span>
+                  <div className="section-heading-actions"><span>不调用大模型</span><ModuleExplanation topic="parameterRules" /></div>
                 </div>
                 <div className="parameter-rule-grid">
                   <div><strong>可比范围</strong><p>当前有 {comparableGroups.length} 个同条件比较组，覆盖 {comparableRecords} 条记录。其余条件只展示覆盖，不判断哪个模型更好。</p></div>
@@ -578,7 +580,7 @@ export function ParameterDiffView({ motionEnabled }: { motionEnabled: boolean })
               <section className="analysis-panel parameter-condition-panel" aria-labelledby="parameter-condition-heading">
                 <div className="section-heading">
                   <div><span className="section-kicker">COMPARABLE CONDITIONS</span><h2 id="parameter-condition-heading">同条件比较与覆盖</h2></div>
-                  <span>{comparableGroups.length} / {comparisonGroups.length} 组可比</span>
+                  <div className="section-heading-actions"><span>{comparableGroups.length} / {comparisonGroups.length} 组可比</span><ModuleExplanation topic="parameterConditions" /></div>
                 </div>
                 <p className="parameter-section-note">比较键 = 条件 ID + 提示 SHA-256 + 完整目标调用。模型筛选为单模型时，所有组仅按覆盖展示。</p>
                 <div className="parameter-condition-list">
@@ -630,7 +632,7 @@ export function ParameterDiffView({ motionEnabled }: { motionEnabled: boolean })
                 <section className="analysis-panel parameter-detail-panel" aria-labelledby="parameter-detail-heading">
                   <div className="section-heading parameter-detail-heading">
                     <div><span className="section-kicker">EXPECTED / ACTUAL</span><h2 id="parameter-detail-heading">参数逐字符对比</h2></div>
-                    <DifferenceTag type={selected.difference_type} />
+                    <div className="section-heading-actions"><DifferenceTag type={selected.difference_type} /><ModuleExplanation topic="parameterCharacters" /></div>
                   </div>
                   <div className="parameter-detail-meta">
                     <div><span>坐标</span><strong>{selected.coordinate}</strong></div>
@@ -679,11 +681,11 @@ export function ParameterDiffView({ motionEnabled }: { motionEnabled: boolean })
           )}
 
           <section className="analysis-panel parameter-dataset-panel" aria-label="公开证据数据集">
-            <div className="section-heading"><div><span className="section-kicker">PUBLIC EVIDENCE</span><h2>数据集与复算边界</h2></div><span>{data.datasets.length} 个文件</span></div>
+            <div className="section-heading"><div><span className="section-kicker">PUBLIC EVIDENCE</span><h2>数据集与复算边界</h2></div><div className="section-heading-actions"><span>{data.datasets.length} 个文件</span><ModuleExplanation topic="parameterDatasets" /></div></div>
             {data.datasets.map((dataset) => (
               <div className="parameter-dataset-row" key={dataset.path}>
-                <div><strong>{dataset.path.split("/").pop()}</strong><code>{dataset.path}</code></div>
-                <div><span>{dataset.records} 条</span><span>{dataset.model_id}</span><code>SHA256 {dataset.sha256}</code></div>
+                <div><strong title={dataset.path.split("/").pop()}>{dataset.path.split("/").pop()}</strong><code>{dataset.path}</code></div>
+                <div><span>{dataset.records} 条</span><span>{dataset.model_id}</span><code title={`SHA256 ${dataset.sha256}`}>SHA256 {dataset.sha256}</code></div>
               </div>
             ))}
           </section>

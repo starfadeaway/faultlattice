@@ -1,8 +1,9 @@
 """外部 Agent 适配器登记、真实加载、能力预检与兼容任务筛选。
 
 这里接入的是实现 HostAdapter 的本地 Python 宿主，不是普通聊天模型端点。
-适配器文件必须位于项目内；登记和预检会执行其模块顶层代码与构造函数，
-因此只能接入用户明确信任的代码。运行证据仍由 runner 和 Oracle 独立核验。
+适配器文件必须位于项目内。登记只保存配置并校验路径，不执行代码；
+只有显式预检或运行才会执行模块顶层代码与构造函数，因此只能接入用户明确信任的代码。
+运行证据仍由 runner 和 Oracle 独立核验。
 """
 
 from __future__ import annotations
@@ -268,9 +269,10 @@ class ExternalAgentService:
         registry = self._registry()
         if any(item.id == agent_id for item in registry.agents):
             raise ConfigurationError(f"接入标识已存在: {agent_id}")
-        inspected = self._inspect(registration)
+        # 登记仅保存经过校验的配置；源码哈希读取不等于加载或执行 Python。
+        self._resolve_entrypoint(registration.entrypoint)
         self._save_registry(ExternalRegistry(agents=[*registry.agents, registration]))
-        return inspected
+        return next(item for item in self.list() if item["id"] == registration.id)
 
     def binding(self, agent_id: str, task_path: str) -> tuple[HostAdapter, TaskDefinition, dict[str, Any]]:
         """返回已预检宿主及启动前冻结的任务副本，不改写原任务文件。"""

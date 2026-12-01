@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react"
-import { DownloadOutlined, MoonOutlined, ReloadOutlined, SunOutlined, UploadOutlined } from "@ant-design/icons"
-import { Alert, Button, Segmented, Select, Switch, Tag } from "antd"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { BuildOutlined, DownloadOutlined, MoonOutlined, ReloadOutlined, SunOutlined, UploadOutlined } from "@ant-design/icons"
+import { Alert, Button, Popconfirm, Segmented, Select, Switch, Tag } from "antd"
 import { api } from "../api"
-import type { ModelOption } from "../types"
+import { ExplanationDrawer } from "../components/ExplanationDrawer"
+import type { HealthResponse, LanceIndexRebuildResponse, ModelOption, RuntimeServiceState } from "../types"
 import { formatDateTime, type TimeDisplay } from "../utils/dateTime"
 
 type ThemeMode = "dark" | "light"
@@ -13,6 +14,22 @@ type NavigationMode = "domains" | "pages"
 type CodeFontSize = 12 | 13 | 14 | 16
 
 const accentPresets = ["#22d3ee", "#34d399", "#f59e0b", "#fb7185", "#a3e635"]
+const runtimeStateText: Record<RuntimeServiceState, string> = {
+  connected: "已连接",
+  ready: "索引就绪",
+  not_configured: "未配置",
+  not_built: "未构建",
+  needs_rebuild: "需重建",
+  unavailable: "不可用",
+}
+const runtimeStateColor: Record<RuntimeServiceState, string> = {
+  connected: "success",
+  ready: "success",
+  not_configured: "default",
+  not_built: "default",
+  needs_rebuild: "warning",
+  unavailable: "error",
+}
 
 interface Props {
   mode: ThemeMode
@@ -32,6 +49,12 @@ interface Props {
   completionNotifications: boolean
   autoScrollResults: boolean
   projectVersion: string
+  health: HealthResponse | null
+  healthLoading: boolean
+  healthError: string
+  lanceIndexBusy: boolean
+  onRefreshHealth: () => Promise<void>
+  onRebuildLanceIndex: () => Promise<LanceIndexRebuildResponse>
   onModeChange: (mode: ThemeMode) => void
   onAccentChange: (accent: string) => void
   onMotionChange: (preference: MotionPreference) => void
@@ -70,6 +93,12 @@ export function SettingsView({
   completionNotifications,
   autoScrollResults,
   projectVersion,
+  health,
+  healthLoading,
+  healthError,
+  lanceIndexBusy,
+  onRefreshHealth,
+  onRebuildLanceIndex,
   onModeChange,
   onAccentChange,
   onMotionChange,
@@ -89,33 +118,34 @@ export function SettingsView({
   onImport,
   onReset,
 }: Props) {
-  const [backendStatus, setBackendStatus] = useState("检查中")
   const [agentCount, setAgentCount] = useState<number | null>(null)
   const [modelOptions, setModelOptions] = useState<ModelOption[]>([])
-  const [checkedAt, setCheckedAt] = useState<string | null>(null)
+  const [environmentError, setEnvironmentError] = useState("")
   const [preferenceNotice, setPreferenceNotice] = useState("")
   const [preferenceError, setPreferenceError] = useState("")
+  const [indexNotice, setIndexNotice] = useState("")
+  const [indexError, setIndexError] = useState("")
   const fileInput = useRef<HTMLInputElement>(null)
 
-  async function checkEnvironment() {
-    const modelRequest = api.experimentModels().catch(() => [] as ModelOption[])
-    try {
-      const [, agents, models] = await Promise.all([api.health(), api.externalAgents(), modelRequest])
-      setBackendStatus("已连接")
-      setAgentCount(agents.length)
-      setModelOptions(models)
-    } catch {
-      setBackendStatus("连接失败")
+  const checkEnvironment = useCallback(async () => {
+    setEnvironmentError("")
+    const [, agentsResult, modelsResult] = await Promise.allSettled([
+      onRefreshHealth(),
+      api.externalAgents(),
+      api.experimentModels(),
+    ])
+    if (agentsResult.status === "fulfilled") {
+      setAgentCount(agentsResult.value.length)
+    } else {
       setAgentCount(null)
-      setModelOptions([])
-    } finally {
-      setCheckedAt(new Date().toISOString())
+      setEnvironmentError("适配器数量暂时无法读取；环境状态与实验历史不受影响。")
     }
-  }
+    setModelOptions(modelsResult.status === "fulfilled" ? modelsResult.value : [])
+  }, [onRefreshHealth])
 
   useEffect(() => {
     void checkEnvironment()
-  }, [])
+  }, [checkEnvironment])
 
   async function changeCompletionNotifications(enabled: boolean) {
     setPreferenceNotice("")
@@ -186,6 +216,17 @@ export function SettingsView({
       setPreferenceNotice("偏好已导入并立即生效；未修改实验数据或模型密钥。")
     } catch (reason) {
       setPreferenceError(reason instanceof Error ? reason.message : "偏好导入失败")
+    }
+  }
+
+  async function rebuildLanceIndex() {
+    setIndexNotice("")
+    setIndexError("")
+    try {
+      const result = await onRebuildLanceIndex()
+      setIndexNotice(`LanceDB v2 索引已重建：${result.record_count} 条正式运行，跳过 ${result.skipped_count} 个不完整或 Harness 失败目录；未修改原始四件套。`)
+    } catch (reason) {
+      setIndexError(reason instanceof Error ? reason.message : "LanceDB 索引重建失败")
     }
   }
 
@@ -297,19 +338,35 @@ export function SettingsView({
             <div><strong>显示回到顶部按钮</strong><p>控制长页面右下角的圆形回顶入口；键盘滚动和浏览器滚动不受影响。</p></div>
             <Switch aria-label="显示回到顶部按钮" checked={showBackToTop} checkedChildren="显示" unCheckedChildren="隐藏" onChange={onShowBackToTopChange} />
           </div>
-          <div className="settings-footnote"><span>{formatDateTime(checkedAt, timeDisplay)}</span><code>刷新 {refreshInterval}ms</code></div>
+          <div className="settings-footnote"><span>{formatDateTime(health?.checked_at, timeDisplay)}</span><code>刷新 {refreshInterval}ms</code></div>
         </section>
       </div>
 
       <section className="settings-card settings-info environment-card">
         <div className="settings-heading">
           <div><span className="section-kicker">PROJECT ENVIRONMENT</span><h2>环境与偏好诊断</h2></div>
-          <Button icon={<ReloadOutlined />} onClick={() => void checkEnvironment()}>重新检查</Button>
+          <div className="settings-heading-actions">
+            <ExplanationDrawer
+              title="运行环境与 LanceDB 索引"
+              buttonLabel="环境与索引说明"
+              intro="这里把只读健康检查与需要确认的索引写操作分开。原始四件套始终是事实来源，MySQL 和 LanceDB 都只是可重建的派生索引。"
+              sections={[
+                { title: "状态灯表示什么", body: "后端表示 FastAPI 当前能响应；MySQL 表示当前配置通过只读 SELECT 1；LanceDB 表示本地 v2 元数据与 fault_runs 表能只读打开。它们不代表被测 Agent 的质量，也不代表所有外部依赖都可用。" },
+                { title: "重新检查会修改数据吗", body: "不会。重新检查只读取后端、MySQL 和 LanceDB 状态，不调用 embedding，不重建表，也不修改实验产物。未配置或未构建是明确的本地状态，不应伪装成网络离线。" },
+                { title: "何时需要构建或重建", body: "LanceDB 显示“未构建 / 需重建”，或正式 runs 新增后希望更新相似故障检索时，点击构建／重建。确认框会再次列出影响；重复点击在前后端都被限制，避免并发覆盖。" },
+                { title: "重建读取和修改什么", body: "只递归读取正式 runs/ 中完整且非 Harness 失败的四件套，排除 runs/_sample、套件与索引目录。调用已配置的 BAAI/bge-m3，覆盖 runs/_index/lancedb 的派生表与元数据，可能产生 API 费用；不改原始四件套。" },
+              ]}
+              footer="成功后绿色“索引就绪”会显示真实登记条数，并同时报告跳过目录数。配置缺失或提供方失败会显示脱敏错误，不会把旧索引或失败结果标成绿色。"
+            />
+            <Button icon={<ReloadOutlined />} loading={healthLoading} onClick={() => void checkEnvironment()}>重新检查</Button>
+          </div>
         </div>
         <dl className="environment-grid">
-          <div><dt>后端连接</dt><dd><Tag color={backendStatus === "已连接" ? "success" : backendStatus === "连接失败" ? "error" : "processing"}>{backendStatus}</Tag></dd></div>
+          <div><dt>后端连接</dt><dd>{health ? <><Tag color={runtimeStateColor[health.services.backend.status]}>{runtimeStateText[health.services.backend.status]}</Tag><small>{health.services.backend.detail}</small></> : <Tag color={healthLoading ? "processing" : "error"}>{healthLoading ? "检查中" : "检查失败"}</Tag>}</dd></div>
+          <div><dt>MySQL 派生索引</dt><dd>{health ? <><Tag color={runtimeStateColor[health.services.mysql.status]}>{runtimeStateText[health.services.mysql.status]}</Tag><small>{health.services.mysql.detail}</small></> : "暂不可读取"}</dd></div>
+          <div><dt>LanceDB 本地索引</dt><dd>{health ? <><Tag color={runtimeStateColor[health.services.lancedb.status]}>{runtimeStateText[health.services.lancedb.status]}</Tag><small>{health.services.lancedb.detail}</small></> : "暂不可读取"}</dd></div>
           <div><dt>已登记外部适配器</dt><dd>{agentCount === null ? "暂不可读取" : `${agentCount} 个（仅公开元数据）`}</dd></div>
-          <div><dt>可选对话模型</dt><dd>{backendStatus === "已连接" ? `${modelOptions.length} 个（密钥不会返回前端）` : "暂不可读取"}</dd></div>
+          <div><dt>可选对话模型</dt><dd>{health ? `${modelOptions.length} 个（密钥不会返回前端）` : "暂不可读取"}</dd></div>
           <div><dt>当前版本</dt><dd><code>FaultLattice v{projectVersion}</code></dd></div>
           <div><dt>依赖管理</dt><dd><code>uv</code> · <code>pyproject.toml</code> · <code>uv.lock</code></dd></div>
           <div><dt>项目 Python</dt><dd><code>.venv</code> · Pyright 固定使用此环境</dd></div>
@@ -317,6 +374,23 @@ export function SettingsView({
           <div><dt>测试与验收</dt><dd><code>uv run pytest</code> · 保留 uv 工作流</dd></div>
           <div><dt>偏好存储</dt><dd>仅当前浏览器 localStorage；不保存或展示密钥</dd></div>
         </dl>
+        <div className="lance-index-settings-action">
+          <div><strong>LanceDB 显式索引</strong><p>仅递归读取正式 <code>runs/</code>，排除 <code>runs/_sample</code>；确认后调用已配置的 <code>BAAI/bge-m3</code>，覆盖本地 v2 派生表和元数据。可能产生 API 费用，不修改原始四件套。顶栏“环境状态”也提供同一入口。</p></div>
+          <Popconfirm
+            title="构建或覆盖重建 LanceDB v2 索引？"
+            description="将递归读取正式 runs/，排除公开样例，调用 BAAI/bge-m3 并覆盖本地派生索引。可能产生 API 费用；不会修改原始四件套。"
+            okText="确认重建"
+            cancelText="取消"
+            okButtonProps={{ loading: lanceIndexBusy }}
+            onConfirm={() => void rebuildLanceIndex()}
+          >
+            <Button type="primary" icon={<BuildOutlined />} loading={lanceIndexBusy} disabled={lanceIndexBusy}>{health?.services.lancedb.status === "ready" ? "重建 LanceDB 索引" : "构建 LanceDB 索引"}</Button>
+          </Popconfirm>
+        </div>
+        {indexNotice && <Alert type="success" showIcon title={indexNotice} />}
+        {indexError && <Alert type="error" showIcon title="LanceDB 索引重建失败" description={indexError} />}
+        {healthError && <Alert type="warning" showIcon title="本次运行环境检查未完成" description={healthError} />}
+        {environmentError && <Alert type="warning" showIcon title={environmentError} />}
         <div className="preference-backup">
           <div><strong>偏好备份与迁移</strong><p>导出外观、导航、默认模型 ID 和实验交互偏好，或从之前导出的 JSON 恢复。导入会校验字段，不接收密钥或任意配置。</p></div>
           <div className="preference-backup-actions">

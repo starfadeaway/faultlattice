@@ -41,6 +41,7 @@ def _workspace(root: Path) -> ExternalAgentService:
         entrypoint="examples/external_agent/reference_agent.py",
         class_name="ReferenceAgent",
     )
+    agents.preflight("external-demo")
     return agents
 
 
@@ -100,6 +101,7 @@ def test_standard_pack_is_capability_aware_and_idempotent(tmp_path: Path) -> Non
         entrypoint="examples/external_agent/reference_agent.py",
         class_name="ToolArgsReferenceAgent",
     )
+    agents.preflight("args-only")
     limited = service.standard_pack("args-only")
     assert len(limited["created"]) == 2
     assert all("result" not in path for path in limited["created"])

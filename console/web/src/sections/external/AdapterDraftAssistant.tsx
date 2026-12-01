@@ -189,7 +189,7 @@ export function AdapterDraftAssistant({ currentAgentId, models, modelOptionId, o
     if (item.savedPath) {
       onUseDraft(item.agentId, item.savedPath, item.className.trim())
       setSelectedId("")
-      setNotice("已填入登记信息；请点击“真实加载并登记”，预检通过后才会进入已登记宿主。")
+      setNotice("已填入登记信息；请先点击“登记适配器配置”，再到“已登记宿主”显式开始预检。")
       return
     }
     setBusy(`save:${item.id}`)
@@ -217,7 +217,7 @@ export function AdapterDraftAssistant({ currentAgentId, models, modelOptionId, o
         showIcon
         icon={<SafetyCertificateOutlined />}
         title="文件和 README 一律按不可信数据处理"
-        description="文件选择后先进入本机工作区或草案队列，不会自动登记。生成代码只进入队列；你确认保存后，还要再次点击“真实加载并登记”，通过后才会进入已登记宿主。"
+        description="文件选择后先进入本机工作区或草案队列，不会自动登记。生成代码只进入队列；确认保存草案后，还要登记适配器配置，并在“已登记宿主”显式开始预检，通过后才成为可运行宿主。"
       />
       <div className="adapter-upload-grid">
         <div className="file-intake">
@@ -267,7 +267,7 @@ export function AdapterDraftAssistant({ currentAgentId, models, modelOptionId, o
         {selected && <div className="adapter-draft-review">
           <div className="draft-review-heading"><Tag color={selected.savedPath ? "success" : selected.status === "failed" ? "error" : "warning"}>{selected.savedPath ? "已保存，待登记预检" : selected.status === "failed" ? "本次生成失败" : "尚未保存或登记"}</Tag><span>{selected.origin === "upload" ? "本地上传" : `模型：${selected.draft?.model_id || selected.modelOptionId}`}</span></div>
           {selected.error && <Alert type="error" showIcon title={selected.error} />}
-          <section className="draft-explanation"><h3>适配器说明</h3><p>{selected.goal}</p><dl className="task-detail-list"><div><dt>当前适配器类</dt><dd>{selected.className || "尚未填写"}</dd></div><div><dt>资料与生成方式</dt><dd>{selected.origin === "upload" ? "来自用户明确选择的本地 Python 文件，未调用模型。" : selected.draft ? `实际读取 ${selected.draft.input_characters.toLocaleString()} 字符，估算输入约 ${selected.draft.estimated_input_tokens.toLocaleString()} Token（非账单）。` : "等待模型返回。"}</dd></div><div><dt>确认后的流程</dt><dd>保存草案 → 填入登记信息 → 用户点击真实加载并登记 → 预检通过后进入已登记宿主。</dd></div></dl></section>
+          <section className="draft-explanation"><h3>适配器说明</h3><p>{selected.goal}</p><dl className="task-detail-list"><div><dt>当前适配器类</dt><dd>{selected.className || "尚未填写"}</dd></div><div><dt>资料与生成方式</dt><dd>{selected.origin === "upload" ? "来自用户明确选择的本地 Python 文件，未调用模型。" : selected.draft ? `实际读取 ${selected.draft.input_characters.toLocaleString()} 字符，估算输入约 ${selected.draft.estimated_input_tokens.toLocaleString()} Token（非账单）。` : "等待模型返回。"}</dd></div><div><dt>确认后的流程</dt><dd>保存草案 → 填入并登记配置（不执行代码） → 在已登记宿主显式预检 → 通过后选择任务运行。</dd></div></dl></section>
           {selected.draft && selected.draft.files.length > 0 && <div className="draft-file-list">{selected.draft.files.map((file) => <Tag key={file.path} color={file.truncated ? "warning" : "default"}>{file.path.split("/").pop()} · {file.characters} 字符{file.truncated ? " · 已截断" : ""}</Tag>)}</div>}
           {selected.draft && selected.draft.warnings.length > 0 && <Alert type="warning" showIcon title="静态检查需要人工复核" description={<ul>{selected.draft.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>} />}
           {selected.content && <>

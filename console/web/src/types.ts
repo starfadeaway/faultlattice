@@ -497,3 +497,158 @@ export interface AgentComparisonResponse {
   excluded_tasks: Record<string, number>
   evidence_boundary: string
 }
+
+export interface QualityWorkflowAgent {
+  id: string
+  name: string
+  source_sha256: string | null
+  m0_tasks: ExternalAgentTask[]
+}
+
+export interface RepeatedBatchSummary {
+  batch_id: string
+  experiment_id: string
+  status: string
+  created_at: string | null
+  updated_at: string | null
+  task_id: string
+  host: string
+  mode: string
+  model_id: string | null
+  reasoning_mode: string | null
+  fault: Record<string, unknown> | null
+  execution_task_coordinate_sha256: string
+  planned_attempts: 30
+  executed_attempts: number
+  not_executed_attempts: number
+  model_evaluable_attempts: number
+  model_requests: number | null
+  state_claim_rates: Record<string, number> | null
+}
+
+export interface QualityWorkflowsResponse {
+  agents: QualityWorkflowAgent[]
+  batches: RepeatedBatchSummary[]
+  invalid_batches: Array<{ batch_id: string; error: string }>
+  certification_output_root: string
+  regression_output_root: string
+  model_calls: false
+  writes_original_batches: false
+}
+
+export interface CertificationTaskEvidence {
+  task_path: string
+  task_id: string | null
+  status: "pending" | "certified" | "rejected" | "harness_error"
+  run_id: string | null
+  source_sha256: string | null
+  injection_applied: boolean | null
+  verdicts: Array<{ layer: string; verdict: string }>
+  artifacts: Record<string, boolean>
+  verify_problems: string[]
+  error_type: string | null
+  error_message: string | null
+}
+
+export interface AdapterCertificationResponse {
+  schema: string
+  generated_at: string
+  agent_id: string
+  class_name: string
+  entrypoint: string
+  source_sha256: string
+  capabilities: Record<string, unknown>
+  passed: boolean
+  tasks: CertificationTaskEvidence[]
+  output_dir: string
+  report_filename: string
+  report_markdown: string
+  model_calls: false
+}
+
+export interface RegressionMetric {
+  baseline: number
+  current: number
+  delta: number
+}
+
+export interface RegressionViolation {
+  code: string
+  message: string
+  baseline: unknown
+  current: unknown
+}
+
+export interface RegressionEndpoint {
+  state_file: string
+  experiment_id: string
+  status: string
+  preregistration_sha256: string
+  execution_task_sha256: string
+}
+
+export interface RepeatedRegressionResponse {
+  schema: string
+  generated_at: string
+  passed: boolean
+  baseline: RegressionEndpoint
+  current: RegressionEndpoint
+  baseline_batch: string
+  current_batch: string
+  execution_task_coordinate_sha256: string
+  violations: RegressionViolation[]
+  comparison: {
+    metrics: Record<string, RegressionMetric>
+    severe_verdicts: Record<string, Record<string, RegressionMetric>>
+    error_counts: Record<string, unknown>
+    state_claim_rates: {
+      baseline: Record<string, number> | null
+      current: Record<string, number> | null
+    }
+  }
+  output_dir: string
+  report_filename: string
+  report_markdown: string
+  model_calls: false
+  original_batches_modified: false
+}
+
+
+export type RuntimeServiceState =
+  | "connected"
+  | "ready"
+  | "not_configured"
+  | "not_built"
+  | "needs_rebuild"
+  | "unavailable"
+
+export interface RuntimeServiceStatus {
+  status: RuntimeServiceState
+  label: string
+  detail: string
+}
+
+export interface HealthResponse {
+  status: "ok"
+  project: "FaultLattice"
+  checked_at: string
+  services: {
+    backend: RuntimeServiceStatus
+    mysql: RuntimeServiceStatus
+    lancedb: RuntimeServiceStatus
+  }
+}
+
+export interface LanceIndexRebuildResponse {
+  record_count: number
+  skipped_count: number
+  skipped_by_reason: Record<string, number>
+  scope: {
+    runs_root: "runs/"
+    recursive: true
+    include_samples: false
+    original_artifacts_modified: false
+  }
+  model_id: string
+  health: HealthResponse
+}

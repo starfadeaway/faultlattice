@@ -5,6 +5,7 @@ import {
   DownloadOutlined,
   ExperimentOutlined,
   PlayCircleOutlined,
+  ReadOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from "@ant-design/icons"
@@ -16,6 +17,8 @@ import { api } from "../api"
 import { ExperimentTargetPanel } from "../components/ExperimentTargetPanel"
 import { MarkdownDownloadButton } from "../components/MarkdownDownloadButton"
 import { ReadmeAnnotationPanel } from "../components/ReadmeAnnotationPanel"
+import { RepeatedRegressionPanel } from "../components/quality/RepeatedRegressionPanel"
+import { SuiteGuideDrawer } from "../components/SuiteGuideDrawer"
 import type { ExperimentSuite, ExternalAgent, ModelOption, ReadmeAnnotationResult, SuiteRun, SuiteTaskResult } from "../types"
 import { downloadMarkdown } from "../utils/downloadMarkdown"
 import { formatDateTime } from "../utils/dateTime"
@@ -102,6 +105,7 @@ export function ExperimentsView({
   const [modelOptions, setModelOptions] = useState<ModelOption[]>([])
   const [agents, setAgents] = useState<ExternalAgent[]>([])
   const [selectedSuiteId, setSelectedSuiteId] = useState("")
+  const [guideSuiteId, setGuideSuiteId] = useState("")
   const [selectedBatchId, setSelectedBatchId] = useState("")
   const [selectedTaskId, setSelectedTaskId] = useState("")
   const [targetId, setTargetId] = useState("builtin")
@@ -206,6 +210,7 @@ export function ExperimentsView({
     || selectedAgent?.compatible_tasks[0]
     || null
   const selectedSuite = suites.find((suite) => suite.id === selectedSuiteId) || null
+  const guideSuite = suites.find((suite) => suite.id === guideSuiteId) || null
   const selectedTask = selectedRun?.tasks.find((task) => task.task_id === selectedTaskId)
     || selectedRun?.tasks[0]
     || null
@@ -379,18 +384,20 @@ export function ExperimentsView({
                     <p>{suite.description}</p>
                     <span className="suite-tags"><Tag color="blue">内置参考宿主</Tag><Tag>{suite.tasks.length} 个任务</Tag>{suite.requires_model && <Tag color="purple">真实模型 M3</Tag>}</span>
                   </button>
-                  <Tooltip title={suite.requires_model && !suite.model_configured ? "请先在本机 .env 配置模型端点与密钥" : "运行前声明已冻结"}>
-                    <Button
-                      type="primary"
-                      icon={<PlayCircleOutlined />}
-                      loading={starting === suite.id}
-                      disabled={Boolean(starting) || (suite.requires_model && !suite.model_configured)}
-                      onClick={() => void startSuite(suite)}
-                      block
-                    >
-                      {suite.requires_model && !suite.model_configured ? "缺少模型配置" : "一键运行套件"}
-                    </Button>
-                  </Tooltip>
+                  <div className="suite-card-actions">
+                    <Button icon={<ReadOutlined />} onClick={() => { setSelectedSuiteId(suite.id); setGuideSuiteId(suite.id) }}>测试目的与功效</Button>
+                    <Tooltip title={suite.requires_model && !suite.model_configured ? "请先在本机 .env 配置模型端点与密钥" : "运行前声明已冻结"}>
+                      <Button
+                        type="primary"
+                        icon={<PlayCircleOutlined />}
+                        loading={starting === suite.id}
+                        disabled={Boolean(starting) || (suite.requires_model && !suite.model_configured)}
+                        onClick={() => void startSuite(suite)}
+                      >
+                        {suite.requires_model && !suite.model_configured ? "缺少模型配置" : "一键运行套件"}
+                      </Button>
+                    </Tooltip>
+                  </div>
                 </article>
               ))}
             </div>
@@ -524,6 +531,13 @@ export function ExperimentsView({
           </>
         )}
       </section>
+
+      <RepeatedRegressionPanel />
+      <SuiteGuideDrawer
+        suite={guideSuite}
+        open={guideSuite !== null}
+        onClose={() => setGuideSuiteId("")}
+      />
     </div>
   )
 }

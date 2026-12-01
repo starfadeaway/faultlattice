@@ -89,6 +89,19 @@ function finalAnswer(task: CustomTask): string {
   return typeof item?.final_answer === "string" ? item.final_answer : "未提供"
 }
 
+function CapabilityPackGuide() {
+  return (
+    <div className="capability-pack-guide">
+      <p className="authoring-help">它把已经通过真实预检的宿主能力转换为一组可直接核对的预注册任务，帮助你回答：正常调用是否闭环、非法参数是否被挡住、工具错误／空结果／异常出现时宿主是否遵守契约。这里不是 AI 自动出题，也不会生成 Agent 综合评分。</p>
+      <ol>
+        <li><strong>生成什么</strong><span>完整注入能力生成 5 项；只支持参数注入时生成 2 项。任务只写入 <code>tasks/custom/*.yaml</code>，同名任务重复跳过。</span></li>
+        <li><strong>为什么需要</strong><span>不用手写 YAML 就能先跑一组边界明确的基线与故障任务，再决定是否需要补充业务自定义任务。</span></li>
+        <li><strong>生成后怎么用</strong><span>先在下方“任务队列”核对每项工具、参数、故障和预期，再到“已登记宿主”选择任务并显式运行；生成动作本身不启动实验。</span></li>
+      </ol>
+    </div>
+  )
+}
+
 export function TaskAuthoring({ agents, models, modelOptionId, onModelChange, onChanged }: Props) {
   const readyAgents = agents.filter((agent) => agent.status === "ready" && agent.capabilities)
   const [selectedAgentId, setSelectedAgentId] = useState("")
@@ -250,7 +263,18 @@ export function TaskAuthoring({ agents, models, modelOptionId, onModelChange, on
   }
 
   if (!readyAgents.length) {
-    return <Empty description="请先在“登记本地适配器”中上传并完成真实预检，再创建匹配任务" />
+    return (
+      <div className="task-authoring-layout">
+        <section className="settings-card authoring-card">
+          <div className="settings-heading">
+            <div><span className="section-kicker">CAPABILITY PACK</span><h2>能力标准任务包</h2></div>
+            <Tag color="blue">先读用途，再预检</Tag>
+          </div>
+          <CapabilityPackGuide />
+          <Empty description="请先在“登记本地适配器”中上传并完成真实预检；通过后这里会列出目标宿主和生成按钮" />
+        </section>
+      </div>
+    )
   }
 
   const visibleQueue = queue.filter((item) => !item.path || !customTasks.some((task) => task.path === item.path))
@@ -268,7 +292,7 @@ export function TaskAuthoring({ agents, models, modelOptionId, onModelChange, on
           <label><span>目标宿主</span><small>只列出已经通过真实加载与能力预检的适配器。</small><Select aria-label="任务目标宿主" value={effectiveAgentId} options={readyAgents.map((agent) => ({ value: agent.id, label: `${agent.name} · ${agent.id}` }))} onChange={changeAgent} /></label>
           <Button icon={<ThunderboltOutlined />} loading={busy === "pack"} onClick={() => void generatePack()}>按能力生成标准任务包</Button>
         </div>
-        <p className="authoring-help">适合第一次接入：系统按宿主声明生成正常写入、参数边界和结果故障任务。完整能力为 5 项，仅参数能力为 2 项；已存在的任务会跳过，不会自动执行。</p>
+        <CapabilityPackGuide />
       </section>
 
       <section className="settings-card authoring-card">

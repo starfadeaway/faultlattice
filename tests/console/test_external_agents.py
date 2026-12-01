@@ -29,12 +29,15 @@ def _workspace(root: Path) -> None:
 
 
 def _register(service: ExternalAgentService) -> dict:
-    return service.register(
+    registered = service.register(
         agent_id="external-demo",
         name="外部测试 Agent",
         entrypoint="examples/external_agent/reference_agent.py",
         class_name="ReferenceAgent",
     )
+    assert registered["status"] == "registered"
+    assert registered["capabilities"] is None
+    return service.preflight("external-demo")
 
 
 def _wait(service: ExperimentService, batch_id: str) -> dict:
@@ -134,6 +137,9 @@ def test_external_adapter_templates_enforce_distinct_capabilities(tmp_path: Path
         entrypoint="examples/external_agent/reference_agent.py",
         class_name="ToolResultReferenceAgent",
     )
+    assert args_agent["status"] == result_agent["status"] == "registered"
+    args_agent = agents.preflight("args-agent")
+    result_agent = agents.preflight("result-agent")
 
     assert [task["task_id"] for task in args_agent["compatible_tasks"]] == ["local_write"]
     assert [task["task_id"] for task in result_agent["compatible_tasks"]] == ["langgraph_write_error"]
@@ -198,6 +204,36 @@ class BadAgent:
     assert state["tasks"][0]["run_id"] is not None
     assert state["tasks"][0]["events"]
     assert state["tasks"][0]["judgements"]
+
+
+def test_registration_does_not_execute_adapter_until_explicit_preflight(tmp_path: Path) -> None:
+    (tmp_path / "tasks").mkdir()
+    (tmp_path / "external_agents").mkdir()
+    marker = tmp_path / "adapter-executed.txt"
+    (tmp_path / "external_agents" / "deferred.py").write_text(
+        "from pathlib import Path\n"
+        f"Path({str(marker)!r}).write_text('executed', encoding='utf-8')\n"
+        "class DeferredAgent:\n"
+        "    pass\n",
+        encoding="utf-8",
+    )
+    agents = ExternalAgentService(tmp_path)
+
+    registered = agents.register(
+        agent_id="deferred-agent",
+        name="延迟加载适配器",
+        entrypoint="external_agents/deferred.py",
+        class_name="DeferredAgent",
+    )
+
+    assert registered["status"] == "registered"
+    assert registered["capabilities"] is None
+    assert not marker.exists()
+    assert not agents.list()[0]["capabilities"]
+    assert not marker.exists()
+    with pytest.raises(AdapterCapabilityError, match="未实现 HostAdapter"):
+        agents.preflight("deferred-agent")
+    assert marker.read_text(encoding="utf-8") == "executed"
 
 
 def test_external_agent_api_registers_preflights_and_starts_run(

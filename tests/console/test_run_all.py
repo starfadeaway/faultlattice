@@ -84,6 +84,32 @@ def test_pyright_config_pins_project_venv() -> None:
     assert config["venv"] == ".venv"
 
 
+def test_preview_health_probe_accepts_extended_runtime_status(monkeypatch) -> None:
+    import scripts.dev_preview
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self) -> bytes:
+            return json.dumps(
+                {
+                    "status": "ok",
+                    "project": "FaultLattice",
+                    "checked_at": "2026-12-02T00:00:00+00:00",
+                    "services": {"backend": {}, "mysql": {}, "lancedb": {}},
+                }
+            ).encode()
+
+    monkeypatch.setattr(scripts.dev_preview.urllib.request, "urlopen", lambda *_args, **_kwargs: Response())
+    assert scripts.dev_preview.server_is_ready(8001) is True
+
+
 def test_workspace_preview_forwards_port_to_vite(monkeypatch, tmp_path: Path) -> None:
     import scripts.dev_preview
 
