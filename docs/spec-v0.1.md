@@ -315,7 +315,7 @@ console 阶段提供 FastAPI + React + TypeScript + Vite + Ant Design 的本地�
 - 全局“操作指南”抽屉按路由说明操作顺序与术语；套件“测试目的与功效”抽屉逐项解释测试原因、可发现问题和判定边界。`ExplanationDrawer` 则由各功能分别提供独立内容：登记说明解释配置来源与保存结果，预检／运行说明解释真实加载和能力边界，环境／索引说明解释只读状态与覆盖重建；实验执行页的对象与兼容任务选择、运行结果、LLM 修改建议，Agent 对比的筛选、冻结坐标、评分、判定、表格与规则解读，以及实验判定、观察措辞和参数差异的主要模块通过 `ModuleExplanation` 提供各自的用途、动作、计算口径和证据边界；对象选择说明必须区分登记与显式预检，结果说明必须区分 Harness 执行状态与 Oracle，建议说明必须明确真实模型调用、费用和只保存文本的边界。不得复制全局指南或在不同模块间套用同一段说明冒充具体功能说明。三模型观察页可用原始计数展示带分子／分母的 unknown 观察值，但正式比例与差值仍遵守预注册门槛，未达标保持 `N/A`。
 - 五个监测子页面使用 `/map`、`/modules`、`/checks`、`/naming`、`/artifacts`；独立主页面为 `/monitor`、`/experiments`、`/analysis`、`/compare`、`/integrations`、`/settings`。
 - 实验套件在 `experiments/suites.yaml` 登记版本化任务列表；任务内容、故障、预期和最低样本数在运行前冻结。自动执行不等于自动出题，模型生成内容只能作为人工审查候选。
-- 实验页提供一键后台运行、当前任务与进度、事件时间线、双层 Oracle、历史恢复和套件 Markdown 下载。同一工作区同时只执行一个套件，状态原子写入 `runs/suites/<batch_id>/suite.json`。
+- 实验页提供一键后台运行、当前任务与进度、事件时间线、双层 Oracle、历史恢复和套件 Markdown 下载。同一工作区同时只执行一个套件，状态原子写入 `runs/suites/<batch_id>/suite.json`。失败任务的附属 `steps.jsonl`／`oracle.jsonl` 若损坏，任务级 `warnings` 必须记录不可读文件，前端显示“附属轨迹不可读”，套件报告保留同一警告；主执行错误继续单独展示，不把空列表冒充完整轨迹。
 - `GET /api/agents/compare` 与 `/compare` 以被测 Agent／版本为比较主体，模型、思考模式和采样参数是另行分组的冻结执行条件，不得把模型比较冒充 Agent 比较。只有任务、mode、完整 fault、目标层、预期、状态声明协议、提示版本、Oracle 和样本阈值等坐标完全一致的运行才进入同一组；Agent 源码 SHA、包版本或 commit 不同必须分成不同版本。
 - Agent 对比指标为当前目标层的 Oracle 契约符合率：`completed / explicit_failure=100`，`silent_failure / contract_violation=0`，不可判定结果不进入分数分母，零有效样本显示 `N/A`。至少保留两个 Agent／版本才可比较；只有每个参与者都达到 `max(3, min_evaluable)`、未超过 inconclusive 阈值且没有 Harness 错误时，才允许当前坐标的描述性排序。该排序不是综合能力排名、统计显著结论或跨坐标总分；原始计数、有效覆盖率和禁止排名原因必须与图表同时展示。当前比较与总览均可下载 Markdown，下载不修改原始产物。
 - 套件结束后可针对每个已完成任务调用真实 LLM 生成修改建议。模型输入包含预注册契约、实际事件和 Oracle，Agent 输出必须作为不可信数据隔离；建议须给出证据、修改方向和对应回归测试。
@@ -383,7 +383,7 @@ console 阶段提供 FastAPI + React + TypeScript + Vite + Ant Design 的本地�
 
 ## 15. CI 回归质量门禁
 
-`faultlattice quality-gate` 只读取原始四件套，按完整实验坐标配对 baseline 与 current。版本化 baseline 配置登记仓库内真实运行目录；公开 CI 的独立行为门禁用 `quality/public-sample.yaml` 现场生成 current，`quality/external-agent-m0.yaml` 的六个外部样例由公开产物测试复算四件套与报告完整性，不在干净 CI 冒充生产 Agent 重跑。
+`faultlattice quality-gate` 只读取原始四件套，按完整实验坐标配对 baseline 与 current。版本化 baseline 配置登记仓库内真实运行目录；公开 CI 的独立行为门禁用 `quality/public-sample.yaml` 现场生成 current。`tests/meta/test_public_samples.py` 复算 `runs/_sample/` 的全部 77 个公开样例与 `runs/preregistered/` 的 197 个完整预注册运行，同时核对四件套、相对路径和报告完整性；其余 13 个前缀不匹配导致的 Harness 失败目录单独断言 `harness_failed`、部分轨迹存在且 Oracle／报告缺失，不得补造完整四件套。这是公开产物独立复算，不在干净 CI 冒充生产 Agent 或真实模型重跑。
 
 以下任一情况使门禁失败并以退出码 1 报告；baseline 配置或调用方式错误仍属于 Harness 配置错误，以退出码 2 报告：
 

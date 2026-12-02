@@ -141,6 +141,8 @@ uv run faultlattice run tasks/local_hard_timeout.yaml
 
 以下均为本机单次小样本验收：旧模型实验与初次依赖验收执行于 2026-11-25，MySQL、真实 embedding 和 LanceDB 于 2026-11-26 再次只读核对或真实查询；新结构化声明契约与首轮易错点契约 M3 于 2026-11-28 分两批独立冻结重跑；2026-12-02 又通过真实 embedding 请求完成正式 `runs/` 的 LanceDB v2 覆盖重建。它们只证明这些坐标下实际执行过，不能解释为模型的稳定性能或可靠性排名。完整结果与限制见 [外部依赖验收报告](reports/external/2026-11-26-external-dependency-acceptance.md)、[新契约 M3 补跑验收](reports/external/2026-11-28-m3-new-contract-rerun.md)、[首轮契约 M3 重跑](reports/external/2026-11-28-m3-precall-contract-rerun.md)和 [第三轮审查清单](reports/external/2026-11-28-third-round-review-triage.md)，也可在实验产物页在线阅读或下载 Markdown。
 
+公开原始证据不仅包括 `runs/_sample/` 的 77 个单次四件套，还包括 `runs/preregistered/` 中已审计的 7 个预注册实验单元、210 个运行。其中 197 个完整四件套纳入独立复算，13 个 Harness 失败目录单独核对失败状态和部分轨迹，不补造 Oracle 或报告。预注册轨迹可能保留原始思考字段，但不允许包含密钥或本机绝对路径。独立判断的完整聚合见 [Kimi v1 n=30 复核](reports/external/2026-11-29-independent-n30-v1-report.md) 与 [三模型 v2 对照](reports/external/2026-11-29-observation-wording-three-models-n30-v2.md)：v1 与 v2 的 Kimi 损坏观察是同一提示、不同日期的独立批次，不合并分母，也不把比例差异解释为显著性或因果效应。
+
 | 验收项 | 实际结果 |
 |---|---|
 | 三模型 M3（首轮易错点契约） | 新冻结 18 个坐标全部完成并公开四件套，18 个均为 `explicit_failure`、全部使用标准 JSON，0 个 Harness 错误、0 次额外写入；18 个单次与 3 个本地聚合报告复算一致。提示词直接规定故障声明取值，因此只证明强提示协议合规，不证明独立故障判断。 |

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 SUMMARY_PATH = Path("experiments/results/langgraph-observation-wording-three-models-n30-v2-summary.json")
-REPORT_PATH = Path("experiments/results/langgraph-observation-wording-three-models-n30-v2-report.md")
+REPORT_PATH = Path("reports/external/2026-11-29-observation-wording-three-models-n30-v2.md")
 EXPECTED_SCHEMA = "faultlattice.observation-wording-three-models-result-v2"
 EXPECTED_EXPERIMENT = "langgraph-observation-wording-three-models-n30-v2"
 

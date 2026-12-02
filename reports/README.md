@@ -1,11 +1,14 @@
 # FaultLattice 公开报告索引
 
-本目录存放经过整理、有上下文和结论的实验报告，可随仓库公开。`runs/` 下的原始运行产物默认不公开，仅保留完整脱敏样例（`runs/_sample/`）。
+本目录存放经过整理、有上下文和结论的实验报告，可随仓库公开。`runs/` 下的原始运行产物默认不公开；例外是完整脱敏样例 `runs/_sample/`，以及已经审计并显式纳入 Git 的预注册实验 `runs/preregistered/`。后者可能保留原始模型思考字段，但不允许包含密钥或本机绝对路径。
 
 ## 报告清单
 
 | 日期 | 报告 | 被测宿主及版本 | 一句话结论 | 链接 |
 |---|---|---|---|---|
+| 2026-12-02 | 第九轮收尾互评核验与处置 | FaultLattice / 公开证据 / 控制台 | 补齐 v1／v2 报告与公开范围，复算 197 个完整预注册运行并保护 13 个失败目录边界；附属轨迹损坏现在显式警告。 | [第九轮处置](external/2026-12-02-ninth-round-review-triage.md) |
+| 2026-11-29 | 三模型双观察措辞 n=30 对照（v2） | LangGraph 1.2.24 / Kimi / DeepSeek / MiniMax | 六单元共 180 次尝试、347 次请求；DeepSeek 两臂均执行但可判定不足，正式比例保持 N/A，不作模型排名。 | [三模型对照](external/2026-11-29-observation-wording-three-models-n30-v2.md) |
+| 2026-11-29 | Kimi 独立状态声明 n=30 复核（v1） | LangGraph 1.2.24 / kimi-k3.1-pro | 30 次均完成且可判定，failure 5 次、unknown 25 次；与 v2 同提示不同批次分开报告，不合并分母。 | [v1 复核](external/2026-11-29-independent-n30-v1-report.md) |
 | 2026-11-29 | 第八轮提示词对照审查处置 | FaultLattice / Oracle / 公开证据 / 开发流程 | 登记 Oracle 与初始提示词的有意偏离，修复模型层专用 N/A 守卫和证据分层溯源；387 项测试与公开门禁通过，不回改历史 verdict。 | [第八轮处置](external/2026-11-29-eighth-round-review-triage.md) |
 | 2026-11-29 | MiniMax 首轮工具参数换行兼容性专项诊断 | MiniMax-M3.1-Flash / LangGraph 首轮契约 | 24 次无工具执行诊断显示原始空返回提示 4/4 删除末尾换行，简化文本现行提示 12/12 精确匹配；字面量自校验组 2/4 偏离，不合入产品代码。 | [换行专项](external/2026-11-29-minimax-newline-diagnostics.md) |
 | 2026-11-29 | 三个 M3 Harness 失败的修复与单次后续验证 | LangGraph 1.2.24 / smolagents 1.26.0 / DeepSeek / MiniMax | 三个新坐标各跑一次，2 个完整复算、1 个仍因模型删除末尾换行而在写入前拒绝；不自动修参或改写历史。 | [后续验证](external/2026-11-29-harness-failure-followup.md) |

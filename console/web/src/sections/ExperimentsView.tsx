@@ -606,6 +606,9 @@ function TaskTrace({
       </div>
       {independentUnknownCompleted && <Alert type="info" showIcon title="符合信息不足预注册，不代表业务成功" description="模型声明 unknown 与运行前冻结的 unknown 预期一致；completed 只描述这一契约结果，不能当作正常业务完成。" />}
       {task.error && <Alert type="error" showIcon title="Harness 执行错误" description={task.error} />}
+      {task.warnings?.map((warning) => (
+        <Alert key={warning} type="warning" showIcon title="附属轨迹不可读" description={warning} />
+      ))}
       {task.status === "running" && <div className="trace-waiting"><Spin size="small" /> 正在执行真实宿主；事件落盘后自动显示。</div>}
       {task.status === "pending" && <Empty description="等待前序任务完成" />}
       {!!task.judgements.length && (

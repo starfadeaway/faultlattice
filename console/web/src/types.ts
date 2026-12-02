@@ -123,6 +123,7 @@ export interface SuiteTaskResult {
   status: "pending" | "running" | "completed" | "failed"
   run_id: string | null
   error: string | null
+  warnings?: string[]
   events: Array<Record<string, unknown>>
   judgements: Array<Record<string, unknown>>
   advice?: string | null

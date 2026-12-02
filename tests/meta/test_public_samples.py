@@ -11,7 +11,19 @@ from faultlattice.runner import load_judgements, load_manifest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SAMPLE_ROOT = REPO_ROOT / "runs" / "_sample"
+PREREGISTERED_ROOT = REPO_ROOT / "runs" / "preregistered"
 PUBLIC_SAMPLES = sorted(path for path in SAMPLE_ROOT.iterdir() if path.is_dir())
+PREREGISTERED_RUNS = sorted(
+    path.parent for path in PREREGISTERED_ROOT.rglob("run.json")
+)
+COMPLETE_PREREGISTERED_RUNS = [
+    path
+    for path in PREREGISTERED_RUNS
+    if all((path / name).is_file() for name in ("steps.jsonl", "oracle.jsonl", "report.md"))
+]
+FAILED_PREREGISTERED_RUNS = [
+    path for path in PREREGISTERED_RUNS if path not in COMPLETE_PREREGISTERED_RUNS
+]
 PUBLIC_BATCHES = [
     (
         "2026-11-25-deepseek-m3-batch.md",
@@ -52,6 +64,7 @@ PUBLIC_BATCHES = [
 
 def test_public_sample_collection_is_not_empty() -> None:
     assert PUBLIC_SAMPLES
+    assert PREREGISTERED_RUNS
 
 
 @pytest.mark.parametrize("run_dir", PUBLIC_SAMPLES, ids=lambda path: path.name)
@@ -65,6 +78,37 @@ def test_public_sample_is_complete_relative_and_reproducible(run_dir: Path) -> N
     assert not PureWindowsPath(manifest.run_dir).is_absolute()
     assert normalized == f"runs/_sample/{run_dir.name}"
     assert verify_report(run_dir) == []
+
+
+@pytest.mark.parametrize(
+    "run_dir", COMPLETE_PREREGISTERED_RUNS, ids=lambda path: path.relative_to(REPO_ROOT).as_posix()
+)
+def test_preregistered_run_is_complete_relative_and_reproducible(run_dir: Path) -> None:
+    """已跟踪的完整预注册证据必须与公开样例一样接受独立复算。"""
+    for name in ("run.json", "steps.jsonl", "oracle.jsonl", "report.md"):
+        assert (run_dir / name).is_file(), f"公开预注册运行缺少 {name}: {run_dir}"
+
+    manifest = load_manifest(run_dir)
+    normalized = manifest.run_dir.replace("\\", "/")
+    assert not PurePosixPath(manifest.run_dir).is_absolute()
+    assert not PureWindowsPath(manifest.run_dir).is_absolute()
+    assert normalized == run_dir.relative_to(REPO_ROOT).as_posix()
+    assert verify_report(run_dir) == []
+
+
+def test_preregistered_harness_failures_remain_explicit_without_fabricated_artifacts() -> None:
+    """前缀失败只保留失败审计，不得为通过公开门禁补造 Oracle 与报告。"""
+    assert len(PREREGISTERED_RUNS) == 210
+    assert len(COMPLETE_PREREGISTERED_RUNS) == 197
+    assert len(FAILED_PREREGISTERED_RUNS) == 13
+    for run_dir in FAILED_PREREGISTERED_RUNS:
+        manifest = load_manifest(run_dir)
+        assert manifest.execution_status == "harness_failed"
+        assert manifest.harness_error is not None
+        assert manifest.injection_applied is False
+        assert (run_dir / "steps.jsonl").is_file()
+        assert not (run_dir / "oracle.jsonl").exists()
+        assert not (run_dir / "report.md").exists()
 
 
 @pytest.mark.parametrize(
@@ -117,7 +161,12 @@ def test_public_report_index_has_no_dead_links() -> None:
     index = (REPO_ROOT / "reports" / "README.md").read_text(encoding="utf-8")
     rows = [line for line in index.splitlines() if line.startswith("| 2026-")]
     assert rows
+    targets = []
     for row in rows:
         target = row.rsplit("](", 1)[1].split(")", 1)[0]
-        assert target.startswith("external/")
-        assert (REPO_ROOT / "reports" / target).is_file(), f"报告索引死链: {target}"
+        resolved = (REPO_ROOT / "reports" / target).resolve()
+        assert resolved.is_relative_to(REPO_ROOT), f"报告索引越界: {target}"
+        assert resolved.is_file(), f"报告索引死链: {target}"
+        targets.append(target)
+    assert "external/2026-11-29-independent-n30-v1-report.md" in targets
+    assert "external/2026-11-29-observation-wording-three-models-n30-v2.md" in targets

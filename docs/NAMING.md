@@ -405,7 +405,7 @@ B = tool_result × error_response × raise_exception
 
 公开报告接口为 `GET /api/public-reports` 和 `GET /api/public-reports/content?path=<indexed_path>`。后端从报告索引解析登记项，并再次校验目标位于 `reports/external`；未登记文件、绝对路径和 `..` 越界均不可读取。
 
-实验接口统一位于 `/api/experiments/`。套件登记在 `experiments/suites.yaml`；套件状态目录为 `runs/suites/<batch_id>/`，包含 `suite.json` 和 `report.md`。套件状态为 `pending` / `running` / `completed` / `failed`。
+实验接口统一位于 `/api/experiments/`。套件登记在 `experiments/suites.yaml`；套件状态目录为 `runs/suites/<batch_id>/`，包含 `suite.json` 和 `report.md`。套件状态为 `pending` / `running` / `completed` / `failed`。任务级 `warnings` 是附属产物警告列表；失败任务已生成 run 目录但 `steps.jsonl` 或 `oracle.jsonl` 损坏时，主 `error` 保持原异常，`warnings` 必须标明不可读文件和列表不完整，前端与套件 Markdown 同步展示，不得静默继续。
 
 外部接入接口为 `GET /api/external-agents`、`POST /api/external-agents/register`、`POST /api/external-agents/{agent_id}/preflight` 和 `POST /api/external-agents/{agent_id}/run`。登记只保存公开元数据；接口不接收或返回模型密钥。
 

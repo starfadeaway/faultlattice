@@ -116,6 +116,33 @@ def test_suite_executes_and_restores_complete_history(tmp_path: Path) -> None:
     assert restored.report(state["batch_id"]) == report
 
 
+def test_failed_suite_surfaces_corrupted_auxiliary_trace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = _service(tmp_path)
+
+    def corrupt_trace_and_fail(run_dir: Path) -> None:
+        (run_dir / "steps.jsonl").write_text("{broken\n", encoding="utf-8")
+        raise ConfigurationError("模拟后置验收失败")
+
+    monkeypatch.setattr("console.server.experiments.verify_report", corrupt_trace_and_fail)
+    state = _wait_for_completion(service, service.start_suite("local-suite")["batch_id"])
+
+    assert state["status"] == "failed"
+    task = state["tasks"][0]
+    assert task["status"] == "failed"
+    assert "模拟后置验收失败" in task["error"]
+    assert task["events"] == []
+    assert task["judgements"]
+    assert task["warnings"] == [
+        "附属轨迹 steps.jsonl 无法读取；当前列表不完整，请核查原始产物。"
+    ]
+
+    restored = ExperimentService(tmp_path).get(state["batch_id"])
+    assert restored["tasks"][0]["warnings"] == task["warnings"]
+    assert "附属轨迹 steps.jsonl 无法读取" in service.report(state["batch_id"])
+
+
 def test_llm_advice_uses_trace_evidence_and_persists_without_changing_verdict(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

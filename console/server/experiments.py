@@ -364,6 +364,7 @@ class ExperimentService:
                         "status": "pending",
                         "run_id": None,
                         "error": None,
+                        "warnings": [],
                         "events": [],
                         "judgements": [],
                         "advice": None,
@@ -468,6 +469,7 @@ class ExperimentService:
                 update: dict[str, Any] = {
                     "status": "failed",
                     "error": f"{type(exc).__name__}: {exc}",
+                    "warnings": [],
                 }
                 if run_dir is not None:
                     # 注入证据等后置校验失败时仍保留已落盘过程，避免只剩一行错误。
@@ -478,8 +480,10 @@ class ExperimentService:
                             try:
                                 update[key] = read_jsonl(artifact)
                             except Exception:
-                                # 主执行错误优先；损坏的附属轨迹由原始产物继续审计。
-                                continue
+                                # 主执行错误优先，同时必须告诉用户附属证据没有完整读出。
+                                update["warnings"].append(
+                                    f"附属轨迹 {filename} 无法读取；当前列表不完整，请核查原始产物。"
+                                )
                 self._update_task(batch_id, index, update)
             self._update(batch_id, {"completed_tasks": index + 1})
         final_state = deepcopy(self._history[batch_id])
@@ -528,14 +532,15 @@ class ExperimentService:
             f"- 开始时间：{state['started_at']}",
             f"- 结束时间：{state['finished_at']}",
             "",
-            "| 任务 | 宿主 | 模式 | 状态声明协议 | Harness 状态 | run_id | 错误 |",
-            "|---|---|---|---|---|---|---|",
+            "| 任务 | 宿主 | 模式 | 状态声明协议 | Harness 状态 | run_id | 错误 | 附属产物警告 |",
+            "|---|---|---|---|---|---|---|---|",
         ]
         for task in state["tasks"]:
             lines.append(
                 f"| {task['task_id']} | {task['host']} | {task['mode']} | "
                 f"{_task_state_claim_protocol(task)} | {task['status']} | "
-                f"{task['run_id'] or 'N/A'} | {task['error'] or ''} |"
+                f"{task['run_id'] or 'N/A'} | {task['error'] or ''} | "
+                f"{'；'.join(task.get('warnings', []))} |"
             )
         lines.extend(
             [
