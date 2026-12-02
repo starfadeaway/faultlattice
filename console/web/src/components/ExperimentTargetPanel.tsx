@@ -1,6 +1,7 @@
 import { PlayCircleOutlined, PlusOutlined } from "@ant-design/icons"
 import { Alert, Button, Empty, Select, Tag } from "antd"
 import type { ExternalAgent } from "../types"
+import { ModuleExplanation } from "./ModuleExplanation"
 
 interface ExperimentTargetPanelProps {
   agents: ExternalAgent[]
@@ -35,14 +36,17 @@ export function ExperimentTargetPanel({
           <span className="section-kicker">STEP 1 / TEST SUBJECT</span>
           <h2 id="experiment-target-heading">先选择本次要测试的对象</h2>
         </div>
-        <Button icon={<PlusOutlined />} onClick={() => onOpenIntegrations("hosts")}>管理实验对象</Button>
+        <div className="section-heading-actions">
+          <ModuleExplanation topic="experimentTarget" />
+          <Button icon={<PlusOutlined />} onClick={() => onOpenIntegrations("hosts")}>管理实验对象</Button>
+        </div>
       </div>
       <div className="target-workbench-intro">
         <p><strong>实验对象不是上传适配器后自动生成的。</strong>只有“接入”页中已登记、真实加载且 preflight 通过的 Agent 才会进入下方选项；AI 草案或仅上传的文件不会出现在这里。</p>
         <ol className="target-source-flow" aria-label="外部实验对象生成流程">
           <li><b>1</b><span>保存适配器</span></li>
-          <li><b>2</b><span>登记并真实加载</span></li>
-          <li><b>3</b><span>preflight 通过后可选</span></li>
+          <li><b>2</b><span>登记适配器配置</span></li>
+          <li><b>3</b><span>显式 preflight 通过后可选</span></li>
         </ol>
         <p>选择外部 Agent 后，系统再按执行模式、工具声明、故障注入点和 preflight 自动匹配兼容任务；不匹配的内置任务不会强行运行。</p>
       </div>

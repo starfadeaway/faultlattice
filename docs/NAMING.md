@@ -730,7 +730,7 @@ task_id × host × mode × experiment_family
 ## 29. 控制台操作引导与运行环境状态
 
 - 默认首页为 `/experiments`，`/monitor` 是底座研发验收入口，在领域分组主导航中位于“设置”左侧。用户仍可在设置中显式选择监测为默认首页；已有浏览器偏好不被静默清除。
-- `OperationGuide` 是全局“操作指南”抽屉，按当前路由给出操作顺序、结果阅读方式和常见术语。`SuiteGuideDrawer` 是套件“测试目的与功效”抽屉，逐项说明测试原因、能发现的问题、预注册预期和样本门槛。`ExplanationDrawer` 是具体功能的局部说明容器，内容必须由使用它的功能独立提供，不得复制 `OperationGuide`。`ModuleExplanation` 按具名 topic 为 Agent 对比、实验判定、观察措辞和参数差异的各模块提供互不相同的说明；topic 只索引该模块自己的用途、动作、计算口径和证据边界，不是通用指南别名。当前“登记功能说明”“预检与运行说明”“环境与索引说明”分别解释该功能的用途、实际动作、写入范围与结果边界；所有说明只读，不替代任务定义，也不改变 Oracle。
+- `OperationGuide` 是全局“操作指南”抽屉，按当前路由给出操作顺序、结果阅读方式和常见术语。`SuiteGuideDrawer` 是套件“测试目的与功效”抽屉，逐项说明测试原因、能发现的问题、预注册预期和样本门槛。`ExplanationDrawer` 是具体功能的局部说明容器，内容必须由使用它的功能独立提供，不得复制 `OperationGuide`。`ModuleExplanation` 按具名 topic 为实验对象选择、运行结果、LLM 修改建议、Agent 对比、实验判定、观察措辞和参数差异的各模块提供互不相同的说明；topic 只索引该模块自己的用途、动作、计算口径和证据边界，不是通用指南别名。当前“登记功能说明”“预检与运行说明”“环境与索引说明”分别解释该功能的用途、实际动作、写入范围与结果边界；所有说明只读，不替代任务定义，也不改变 Oracle。
 - 适配器“登记配置”是 `POST /api/external-agents/register`：只保存 ID、显示名、项目内入口和类名到 `external_agents/registry.yaml`，校验路径并读取源码 SHA-256，不执行 Python。它录入的是新的 Agent 适配器配置，不等于已识别或验证 Agent。“开始预检”是独立的 `POST /api/external-agents/{agent_id}/preflight`，才加载模块、执行顶层代码与构造函数并读取真实能力。表单来源 `empty / preset / draft / edited` 分别对应空白待填写、模板示例、上传或 AI 草案、用户手改；`registered / ready / error` 仍表示待预检、可运行与当前错误，只有“预检读取 · 只读”区域可以展示真实能力。
 - `observed_unknown_rate` 是前端根据原始 `unknown / model_evaluable_attempts` 计算的观察值，必须同时展示分子、分母。它用于避免样本不足时只剩 `N/A` 而无法阅读原始分布；预注册正式 `state_claim_rates` 和差值仍遵守第 22／23 节门槛，不满足时保持 `N/A`，不得把观察值命名为稳定比例或用于排名。
 - `RuntimeStatusService` 与 `GET /api/health` 返回 `backend / mysql / lancedb` 三类状态。`backend=connected` 只表示 FastAPI 正在响应；`mysql=connected` 必须通过本机配置的只读 `SELECT 1`，`not_configured` 表示缺少必要配置，`unavailable` 表示已配置但连接失败，公开响应不得包含密码或异常堆栈。

@@ -16,6 +16,7 @@ import remarkGfm from "remark-gfm"
 import { api } from "../api"
 import { ExperimentTargetPanel } from "../components/ExperimentTargetPanel"
 import { MarkdownDownloadButton } from "../components/MarkdownDownloadButton"
+import { ModuleExplanation } from "../components/ModuleExplanation"
 import { ReadmeAnnotationPanel } from "../components/ReadmeAnnotationPanel"
 import { RepeatedRegressionPanel } from "../components/quality/RepeatedRegressionPanel"
 import { SuiteGuideDrawer } from "../components/SuiteGuideDrawer"
@@ -438,7 +439,10 @@ export function ExperimentsView({
       <section className="process-panel" id="experiment-results">
         <div className="section-heading">
           <div><span className="section-kicker">RESULTS / LIVE TRACE</span><h2>查看运行过程与结果</h2></div>
-          {selectedRun && <Tag color={statusColor(selectedRun.status)}>{statusText[selectedRun.status]}</Tag>}
+          <div className="section-heading-actions">
+            <ModuleExplanation topic="experimentResults" />
+            {selectedRun && <Tag color={statusColor(selectedRun.status)}>{statusText[selectedRun.status]}</Tag>}
+          </div>
         </div>
         {!history.length ? <Empty description="尚未运行实验；选择上方对象与任务后开始" /> : (
           <>
@@ -627,6 +631,7 @@ function TaskTrace({
           <div className="advice-heading">
             <div><BulbOutlined /><span><strong>LLM 修改建议</strong><small>依据预注册契约、实际轨迹与 Oracle；只供人工复核</small></span></div>
             <div className="advice-actions">
+              <ModuleExplanation topic="experimentAdvice" />
               <Tooltip title={advisorConfigured ? `使用 ${advisorModelId}；当前任务证据将发送到所选模型端点` : "请在本机 .env 配置带 chat 能力的模型；embedding-only 配置不会显示"}>
                 <Button icon={<BulbOutlined />} loading={adviceLoading} disabled={!advisorConfigured} onClick={() => void onGenerateAdvice()}>
                   {task.advice ? "重新生成建议" : advisorConfigured ? "生成修改建议" : "缺少建议模型配置"}
