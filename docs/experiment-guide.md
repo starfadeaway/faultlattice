@@ -9,7 +9,7 @@
 - **内置参考宿主与标准套件**：用于 Harness 自检、参考宿主故障实验和已登记的 M3 场景。选择卡片查看任务内容，再点击“一键运行套件”。
 - **已登记的外部 Agent**：只列出当前真实加载和预检通过的适配器。列表来自 `external_agents/registry.yaml`，不包含预检失败项。
 
-若外部 Agent 尚未出现，使用“管理实验对象”进入接入页。上传或生成适配器草案并不等于登记；必须确认代码、填写类名并执行真实加载。只接入明确信任的本地 Python 代码。
+若外部 Agent 尚未出现，使用“管理实验对象”进入接入页。上传或生成适配器草案并不等于登记；先确认代码并填写类名，再点击“登记适配器配置”保存路径和类名。登记不执行 Python，也不代表已经识别或验证 Agent；随后必须在“已登记宿主”显式点击“开始预检”，系统才真实加载模块并读取能力。只接入明确信任的本地 Python 代码。
 
 ## 2. 选择兼容任务
 
@@ -42,7 +42,7 @@
 5. Harness 独立后置状态核验；
 6. 可下载的套件 Markdown 报告和可选 LLM 修改建议。
 
-`completed` 表示实验执行与报告复算完成，不表示被测 Agent 没有缺陷。`explicit_failure`、`silent_failure`、`contract_violation` 和 `inconclusive` 应结合任务预注册预期理解；适配器或配置异常会单独显示为 Harness 执行错误。
+Harness 的 `completed` 只表示实验执行与报告复算完成；Oracle 的 `completed` 表示本次实际行为符合预注册契约。两者都不表示被测 Agent 在其它场景没有缺陷。`explicit_failure`、`silent_failure`、`contract_violation` 和 `inconclusive` 应结合任务预注册预期理解；适配器或配置异常会单独显示为 Harness 执行错误。
 
 ## 4. 原始产物与复算
 
