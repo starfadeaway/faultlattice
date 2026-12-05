@@ -6,6 +6,7 @@
 
 | 日期 | 报告 | 被测宿主及版本 | 一句话结论 | 链接 |
 |---|---|---|---|---|
+| 2026-12-05 | 第十轮独立复核与处置 | FaultLattice / 回归门禁 / 控制台 / 仓库卫生 | 修掉个人资料泄漏面与回归门禁构成盲区，补齐跨站触发与公开样例数量守卫；666 项测试与全部门禁通过，未重跑任何实验。 | [第十轮处置](external/2026-12-05-tenth-round-review-triage.md) |
 | 2026-12-02 | 第九轮收尾互评核验与处置 | FaultLattice / 公开证据 / 控制台 | 补齐 v1／v2 报告与公开范围，复算 197 个完整预注册运行并保护 13 个失败目录边界；附属轨迹损坏现在显式警告。 | [第九轮处置](external/2026-12-02-ninth-round-review-triage.md) |
 | 2026-11-29 | 三模型双观察措辞 n=30 对照（v2） | LangGraph 1.2.24 / Kimi / DeepSeek / MiniMax | 六单元共 180 次尝试、347 次请求；DeepSeek 两臂均执行但可判定不足，正式比例保持 N/A，不作模型排名。 | [三模型对照](external/2026-11-29-observation-wording-three-models-n30-v2.md) |
 | 2026-11-29 | Kimi 独立状态声明 n=30 复核（v1） | LangGraph 1.2.24 / kimi-k3.1-pro | 30 次均完成且可判定，failure 5 次、unknown 25 次；与 v2 同提示不同批次分开报告，不合并分母。 | [v1 复核](external/2026-11-29-independent-n30-v1-report.md) |
