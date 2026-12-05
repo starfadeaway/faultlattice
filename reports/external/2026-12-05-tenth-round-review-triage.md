@@ -35,11 +35,15 @@
 3. 两侧键集合不同同样报 `state_claim_composition_changed`，且报告表格用 `—` 表示缺失一侧，不把缺失折算成 0。
 4. 判据只在两边都完整执行 30 次时生效；未完整执行时由 `*_incomplete` 与 `evaluable_attempt_lost` 单独报错，不叠加构成判据，避免分母不同却给出可比结论。
 
-真实批次回归证据：v1 与 v2 的 Kimi 损坏观察单元（同一执行坐标 `eac80f6d…`）现在仍判通过，`failure` 5→7、`unknown` 25→23 属改进方向；报告新增「状态声明计数」小节与预注册预期声明。
+判据的效力边界：它验证的是声明分布是否违反预注册登记的回归方向，不证明每一次 `success` / `failure` / `unknown` 都符合真实环境状态。准确说法是「契约退化门禁」，不是「事实正确性证明」。
+
+真实批次回归证据：v1 与 v2 的 Kimi 损坏观察单元 `execution_task` 20 个字段逐字段相同（`execution_task_sha256` 同为 `876164e25919…`，仅 `preregistration_sha256` 不同），两批同日相隔 58 分 13 秒；`failure` 5→7、`unknown` 25→23 属改进方向，仍判通过，报告新增「状态声明计数」小节与预注册预期声明。这 6.6 个百分点只能作为**复现差异参照**：两个批次不足以估计噪声分布，也不支撑任何显著性判断。批次名 `observation-error-independent` 指的是故障类型与注入点（`error_response` @ `observation`），其实际观察措辞与 v2 的 corrupted 臂相同。
 
 ### 跨站触发面
 
 浏览器实测：`/api/project` 返回 200，请求头含 `x-faultlattice-console: 1`，监测首页正常渲染。后端测试断言缺头时 403，且 `project_snapshot` 一次都没有被调用。跨站简单请求（`<img>`、`<script>`、表单）无法携带自定义头，因此这条路径不再能被任意网页触发。
+
+该请求头只用于区分「本机控制台发起」与「跨站简单请求」，不是凭据，也不等于身份认证、授权或执行沙箱；本地研发工具采用这层保护是合理的，但不得据此宣称具备多租户安全能力。
 
 ### 个人资料
 
@@ -66,6 +70,8 @@
 ## 附：MiniMax-M4 可调用性实测（能力探针，不是实验）
 
 用项目自身的 `resolve_model_option` + `OpenAICompatibleModel`，端点 `https://api.minimax.cn/v1`，模型 ID `MiniMax-M4`，共 3 次请求，全部成功（两次短提示 1.9 秒与 2.7 秒，一次带推理题）。探针不写任何 `runs/` 产物，不构成实验证据。
+
+依据：官方文档 `platform.minimax.cn/docs/guides/text-generation`（模型 ID、OpenAI 兼容协议、思考固定走 `reasoning_content`、effort 五档且省略时默认 `max`、关闭思考返回 400、`response_format` 仅 `MiniMax-Text-01` 支持）与本轮 3 次真实调用。
 
 - 响应包含 `reasoning_content`（推理题那次 234 字符；两个「只回复 OK」的短提示为空），`usage` 里 `reasoning_tokens: 70`、`cached_tokens: 192`，即思考 token 按输出计费、提示缓存生效。
 - `reasoning_effort: low` 通过 `sampling_params` 传参被接受。
