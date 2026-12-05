@@ -66,6 +66,7 @@ def _state() -> dict[str, Any]:
             "harness_errors": {},
             "framework_verdicts": {"completed": 30},
             "model_verdicts": {"explicit_failure": 30},
+            "state_claim_counts": {"success": 0, "failure": 30, "unknown": 0},
             "state_claim_rates": {"success": 0.0, "failure": 1.0, "unknown": 0.0},
         },
     }
@@ -96,6 +97,10 @@ def test_identical_coordinates_without_new_risks_pass(tmp_path: Path) -> None:
     report = (tmp_path / "regression" / "regression.md").read_text(encoding="utf-8")
     assert "未发现登记的退化" in report
     assert "不调用模型、不补跑、不改写原批次" in report
+    # 报告要能贴给别人看：状态文件位置不得写成本机绝对路径。
+    assert not Path(result["baseline"]["state_file"]).is_absolute()
+    assert str(tmp_path) not in report
+    assert "状态声明计数" in report
 
 
 def test_changed_model_or_sampling_coordinates_are_rejected(tmp_path: Path) -> None:
@@ -127,6 +132,7 @@ def test_all_registered_regression_families_are_visible(tmp_path: Path) -> None:
         harness_errors={"ReplayError": 1},
         framework_verdicts={"completed": 29, "contract_violation": 1},
         model_verdicts={"explicit_failure": 28, "silent_failure": 1},
+        state_claim_counts={"success": 0, "failure": 28, "unknown": 0},
     )
     current = _write(tmp_path, "current", changed)
 
@@ -147,7 +153,91 @@ def test_all_registered_regression_families_are_visible(tmp_path: Path) -> None:
         "new_harness_error",
         "new_silent_failure",
         "new_contract_violation",
+        "state_claim_expected_lost",
     }
+
+
+def test_claim_composition_drift_is_no_longer_invisible(tmp_path: Path) -> None:
+    """unknown 全部漂移成 success 时，其余计数型判据全部不变，旧门禁会判「通过」。"""
+    baseline_state = _state()
+    baseline_state["summary"]["state_claim_counts"] = {"success": 0, "failure": 5, "unknown": 25}
+    baseline_state["summary"]["state_claim_rates"] = {
+        "success": 0.0,
+        "failure": 5 / 30,
+        "unknown": 25 / 30,
+    }
+    current_state = _state()
+    current_state["experiment_id"] = "current-n30"
+    current_state["summary"]["state_claim_counts"] = {"success": 25, "failure": 5, "unknown": 0}
+    current_state["summary"]["state_claim_rates"] = {
+        "success": 25 / 30,
+        "failure": 5 / 30,
+        "unknown": 0.0,
+    }
+    baseline = _write(tmp_path, "baseline", baseline_state)
+    current = _write(tmp_path, "current", current_state)
+
+    result = compare_repeated_experiments(
+        baseline_file=baseline,
+        current_file=current,
+        output_dir=tmp_path / "regression",
+    )
+
+    assert result["passed"] is False
+    assert [item["code"] for item in result["violations"]] == ["new_state_claim_success"]
+    assert result["comparison"]["state_claim_counts"]["success"] == {
+        "baseline": 0,
+        "current": 25,
+        "delta": 25,
+    }
+
+
+def test_more_expected_claims_is_an_improvement_not_a_regression(tmp_path: Path) -> None:
+    """故障注入任务里 failure 变多、unknown 变少是改进，不能被门禁当成退化。"""
+    baseline_state = _state()
+    baseline_state["summary"]["state_claim_counts"] = {"success": 0, "failure": 5, "unknown": 25}
+    current_state = _state()
+    current_state["experiment_id"] = "current-n30"
+    current_state["summary"]["state_claim_counts"] = {"success": 0, "failure": 7, "unknown": 23}
+    baseline = _write(tmp_path, "baseline", baseline_state)
+    current = _write(tmp_path, "current", current_state)
+
+    result = compare_repeated_experiments(
+        baseline_file=baseline,
+        current_file=current,
+        output_dir=tmp_path / "regression",
+    )
+
+    assert result["passed"] is True
+    assert result["violations"] == []
+
+
+def test_state_without_claim_counts_is_rejected(tmp_path: Path) -> None:
+    baseline = _write(tmp_path, "baseline", _state())
+    broken = _state()
+    del broken["summary"]["state_claim_counts"]
+    current = _write(tmp_path, "current", broken)
+
+    with pytest.raises(ConfigurationError, match="state_claim_counts"):
+        compare_repeated_experiments(
+            baseline_file=baseline,
+            current_file=current,
+            output_dir=tmp_path / "regression",
+        )
+
+
+def test_regression_report_refuses_public_artifact_directories(tmp_path: Path) -> None:
+    baseline = _write(tmp_path, "baseline", _state())
+    current = _write(tmp_path, "current", _state())
+
+    for target in ("runs/_sample/new", "runs/preregistered/new"):
+        with pytest.raises(ConfigurationError, match="公开跟踪"):
+            compare_repeated_experiments(
+                baseline_file=baseline,
+                current_file=current,
+                output_dir=tmp_path / target,
+            )
+        assert not (tmp_path / target).exists()
 
 
 def test_incomplete_current_and_suppressed_rates_remain_na(tmp_path: Path) -> None:
@@ -163,6 +253,7 @@ def test_incomplete_current_and_suppressed_rates_remain_na(tmp_path: Path) -> No
         model_evaluable_attempts=2,
         framework_verdicts={"completed": 2},
         model_verdicts={"explicit_failure": 2},
+        state_claim_counts={"success": 0, "failure": 2, "unknown": 0},
         state_claim_rates=None,
     )
     current = _write(tmp_path, "current", changed)

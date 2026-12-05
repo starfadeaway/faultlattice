@@ -33,8 +33,8 @@ async function responseError(response: Response, fallback: string): Promise<Erro
   }
 }
 
-async function request<T>(path: string): Promise<T> {
-  const response = await fetch(path)
+async function request<T>(path: string, headers?: Record<string, string>): Promise<T> {
+  const response = await fetch(path, headers ? { headers } : undefined)
   if (!response.ok) throw await responseError(response, `HTTP ${response.status}`)
   return response.json() as Promise<T>
 }
@@ -59,7 +59,8 @@ export const api = {
   health: () => request<HealthResponse>("/api/health"),
   rebuildLanceIndex: () =>
     post<LanceIndexRebuildResponse>("/api/index/lancedb/rebuild", "LanceDB 索引重建失败"),
-  project: () => request<ProjectSnapshot>("/api/project"),
+  // /api/project 会跑真实验收子进程，后端要求本头确认是控制台自己发的请求。
+  project: () => request<ProjectSnapshot>("/api/project", { "X-FaultLattice-Console": "1" }),
   artifacts: () => request<Artifact[]>("/api/artifacts"),
   naming: () => request<{ path: string; content: string }>("/api/naming"),
   source: (path: string) =>

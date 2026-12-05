@@ -67,6 +67,14 @@ def test_public_sample_collection_is_not_empty() -> None:
     assert PREREGISTERED_RUNS
 
 
+def test_public_sample_collection_keeps_its_frozen_size() -> None:
+    """公开样例数量是已审计的事实：被删掉一批后，所有单样本门禁仍然会全绿。
+
+    这里钉住当前数量，删改必须显式改这一行并说明原因，而不是悄悄通过。
+    """
+    assert len(PUBLIC_SAMPLES) == 77
+
+
 @pytest.mark.parametrize("run_dir", PUBLIC_SAMPLES, ids=lambda path: path.name)
 def test_public_sample_is_complete_relative_and_reproducible(run_dir: Path) -> None:
     for name in ("run.json", "steps.jsonl", "oracle.jsonl", "report.md"):

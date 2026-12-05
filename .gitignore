@@ -10,6 +10,10 @@ runs/*
 .env
 external_agents/uploads/
 external_agents/drafts/
+# 简历、面试稿等个人资料与外部项目导入副本只留本机：一旦误提交，公开仓库无法真正撤回。
+# 已跟踪的 imports/*/README.md 不受本规则影响（gitignore 只拦新文件，不取消已跟踪文件）。
+resume_revision/
+imports/
 # 仅公开已审查的离线 Oracle 对齐器；其它本机草案仍默认忽略。
 !external_agents/drafts/
 external_agents/drafts/*

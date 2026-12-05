@@ -71,6 +71,14 @@ async def local_write_origin(request: Request, call_next):
     return await call_next(request)
 
 
+# /api/project 名字是 GET，行为却会真实执行验收子进程（pytest / ruff / pyright / npm build），
+# 并写 runs/_quality/quality-gate.md 与前端 dist。浏览器里的跨站简单请求（<img>、<script>、
+# 表单）既带不了自定义头，也过不了预检，所以要求本头就能挡住「打开某个网页就触发一次全量验收」。
+# 同源控制台 fetch 会显式带上它，本机 curl 调试时也要手动加。
+CONSOLE_REQUEST_HEADER = "X-FaultLattice-Console"
+CONSOLE_REQUEST_VALUE = "1"
+
+
 class RunSuiteRequest(BaseModel):
     suite_id: str
     model_option_id: str | None = None
@@ -135,7 +143,16 @@ async def rebuild_lancedb_index() -> dict[str, object]:
 
 
 @app.get("/api/project")
-async def project() -> dict:
+async def project(request: Request) -> dict:
+    # 有副作用的读接口：先确认是控制台自己发的请求，再去跑真实子进程。
+    if request.headers.get(CONSOLE_REQUEST_HEADER) != CONSOLE_REQUEST_VALUE:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "缺少控制台请求头 X-FaultLattice-Console；"
+                "/api/project 会执行真实验收子进程，只接受本机控制台发起"
+            ),
+        )
     # 验收会启动真实子进程；锁避免重复刷新在同一后端叠加执行测试。
     async with _check_lock:
         try:

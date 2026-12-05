@@ -270,3 +270,25 @@ def test_lancedb_rebuild_requests_never_overlap(monkeypatch: pytest.MonkeyPatch)
     asyncio.run(exercise())
     assert calls == 2
     assert maximum_active == 1
+
+
+def test_project_snapshot_requires_console_header(monkeypatch: pytest.MonkeyPatch) -> None:
+    """/api/project 会跑真实验收子进程，跨站简单请求不能触发它。"""
+    calls: list[int] = []
+
+    def snapshot() -> dict:
+        calls.append(1)
+        return {"summary": {"verified": 1}}
+
+    monkeypatch.setattr(app_module.service, "project_snapshot", snapshot)
+    client = TestClient(app)
+
+    blocked = client.get("/api/project")
+    allowed = client.get("/api/project", headers={"X-FaultLattice-Console": "1"})
+
+    assert blocked.status_code == 403
+    assert "X-FaultLattice-Console" in blocked.text
+    assert allowed.status_code == 200
+    assert allowed.json() == {"summary": {"verified": 1}}
+    # 被拒的请求必须一次子进程都没跑，否则这个头只是装饰。
+    assert calls == [1]

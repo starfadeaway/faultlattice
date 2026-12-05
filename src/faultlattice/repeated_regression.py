@@ -22,6 +22,10 @@ COUNTER_METRICS = {
     "prefix_mismatches": ("new_prefix_mismatch", "新增前缀不匹配"),
     "blocked_tool_calls": ("new_blocked_tool_call", "新增被阻断工具调用"),
 }
+# 状态声明只有这三种合法取值；执行器写出的计数表固定包含三项。
+STATE_CLAIM_KEYS = ("success", "failure", "unknown")
+# 这两个目录是公开跟踪的证据目录，新报告写进去会污染已审计的公开产物。
+PUBLIC_ARTIFACT_DIR_NAMES = frozenset({"_sample", "preregistered"})
 
 
 def _require(condition: bool, message: str) -> None:
@@ -69,6 +73,18 @@ def _load_state(path: Path, *, role: str) -> dict[str, Any]:
                 isinstance(name, str) and type(value) is int and value >= 0,
                 f"{role}计数表 {key} 包含非法项目",
             )
+    # 状态声明计数是构成判据的唯一依据，必须强制存在。
+    # 以前这里不读它，unknown 全部漂移成 success 也照样判「通过」，等于门禁对结果分布完全失明。
+    claim_counts = summary.get("state_claim_counts")
+    _require(
+        isinstance(claim_counts, dict) and bool(claim_counts),
+        f"{role}缺少状态声明计数表 state_claim_counts",
+    )
+    for name, value in claim_counts.items():
+        _require(
+            isinstance(name, str) and type(value) is int and value >= 0,
+            f"{role}状态声明计数表包含非法项目",
+        )
     return raw
 
 
@@ -81,9 +97,22 @@ def _complete(state: dict[str, Any]) -> bool:
     )
 
 
+def _display_path(path: Path) -> str:
+    """报告里不写本机绝对路径：优先给相对当前工作目录的路径，否则只留末两级目录名。
+
+    回归报告会被贴进 issue、报告和聊天记录，绝对路径既暴露本机用户名和目录结构，
+    也让别人的机器无法对照。控制台调用方还会再把它替换成仓库内相对路径。
+    """
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        return f"<外部路径>/{resolved.parent.name}/{resolved.name}"
+
+
 def _endpoint(path: Path, state: dict[str, Any]) -> dict[str, Any]:
     return {
-        "state_file": str(path.resolve()),
+        "state_file": _display_path(path),
         "experiment_id": state.get("experiment_id"),
         "status": state.get("status"),
         "preregistration_sha256": state.get("preregistration_sha256"),
@@ -93,6 +122,71 @@ def _endpoint(path: Path, state: dict[str, Any]) -> dict[str, Any]:
 
 def _violation(code: str, message: str, baseline: Any, current: Any) -> dict[str, Any]:
     return {"code": code, "message": message, "baseline": baseline, "current": current}
+
+
+def _inside_public_artifact_dir(path: Path) -> bool:
+    """判断路径是否落在公开跟踪的 runs/_sample 或 runs/preregistered 之下。"""
+    for parent in path.parents:
+        if parent.name in PUBLIC_ARTIFACT_DIR_NAMES and parent.parent.name == "runs":
+            return True
+    return False
+
+
+def _state_claim_violations(
+    baseline: dict[str, Any], current: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """状态声明构成判据：只报退化方向，改进方向（更多预期声明）不算退化。
+
+    方向来自预注册坐标里的 expected_state_claim：预期声明变少、非预期声明变多都是退化。
+    任务没有登记 expected_state_claim 时无法判断方向，此时任何变化都按退化上报，宁可误报
+    也不让门禁在结果分布上继续失明。
+    """
+    before = baseline["summary"]["state_claim_counts"]
+    after = current["summary"]["state_claim_counts"]
+    if set(before) != set(after):
+        return [
+            _violation(
+                "state_claim_composition_changed",
+                "状态声明计数表的键集合变化，无法逐项比较",
+                sorted(before),
+                sorted(after),
+            )
+        ]
+    expected = baseline["execution_task"].get("expected_state_claim")
+    violations: list[dict[str, Any]] = []
+    for key in sorted(before):
+        old, new = before[key], after[key]
+        if old == new:
+            continue
+        if expected in STATE_CLAIM_KEYS and key in STATE_CLAIM_KEYS:
+            if key == expected and new < old:
+                violations.append(
+                    _violation(
+                        "state_claim_expected_lost",
+                        f"预期状态声明 {key} 减少",
+                        old,
+                        new,
+                    )
+                )
+            elif key != expected and new > old:
+                violations.append(
+                    _violation(
+                        f"new_state_claim_{key}",
+                        f"非预期状态声明 {key} 增加",
+                        old,
+                        new,
+                    )
+                )
+            continue
+        violations.append(
+            _violation(
+                "state_claim_composition_changed",
+                f"状态声明 {key} 计数变化，且无法从预注册坐标判断方向",
+                old,
+                new,
+            )
+        )
+    return violations
 
 
 def _render(result: dict[str, Any]) -> str:
@@ -105,6 +199,13 @@ def _render(result: dict[str, Any]) -> str:
         if value is None:
             return "N/A"
         return "、".join(f"{key}={number:.1%}" for key, number in value.items())
+
+    def _count(value: int | None) -> str:
+        # 键集合不一致时没有可比的数字，这里绝不折算成 0。
+        return "—" if value is None else str(value)
+
+    def _delta(value: int | None) -> str:
+        return "—" if value is None else f"{value:+d}"
 
     lines = [
         "# 重复实验只读回归报告",
@@ -151,6 +252,26 @@ def _render(result: dict[str, Any]) -> str:
             )
     lines.extend(
         [
+            "",
+            "### 状态声明计数",
+            "",
+            f"预注册预期声明：`{comparison['expected_state_claim'] or '未登记'}`。",
+            "",
+            "| 声明 | baseline | current | 变化 |",
+            "|---|---:|---:|---:|",
+        ]
+    )
+    for key, values in comparison["state_claim_counts"].items():
+        lines.append(
+            f"| `{key}` | {_count(values['baseline'])} | {_count(values['current'])} "
+            f"| {_delta(values['delta'])} |"
+        )
+    lines.extend(
+        [
+            "",
+            "构成判据只在两边都完整执行 30 次时生效：预期声明减少、或非预期声明增加都报退化；"
+            "预期声明增加属于改进，不报退化。未完整执行时两边分母不同，"
+            "由 `*_incomplete` 与 `evaluable_attempt_lost` 单独报错。",
             "",
             "## 状态声明比例",
             "",
@@ -200,6 +321,10 @@ def compare_repeated_experiments(
     output = Path(output_dir).resolve()
     for path in (baseline_path, current_path):
         _require(not output.is_relative_to(path.parent), "回归报告不得写入原实验批次目录")
+    _require(
+        not _inside_public_artifact_dir(output),
+        "回归报告不得写入公开跟踪的 runs/_sample 或 runs/preregistered 目录",
+    )
     json_path = output / "regression.json"
     report_path = output / "regression.md"
     _require(not json_path.exists() and not report_path.exists(), "回归报告已存在，拒绝覆盖")
@@ -284,6 +409,23 @@ def compare_repeated_experiments(
             if after > before:
                 violations.append(_violation(code, f"{layer} 层新增 {verdict}", before, after))
 
+    # 构成判据放在最后：只有两边都完整执行时计数才可比，否则分母不同，结论没有意义。
+    if _complete(baseline) and _complete(current):
+        violations.extend(_state_claim_violations(baseline, current))
+
+    claim_counts: dict[str, dict[str, int | None]] = {}
+    baseline_claims = baseline["summary"]["state_claim_counts"]
+    current_claims = current["summary"]["state_claim_counts"]
+    for key in sorted(set(baseline_claims) | set(current_claims)):
+        before = baseline_claims.get(key)
+        after = current_claims.get(key)
+        claim_counts[key] = {
+            "baseline": before,
+            "current": after,
+            # 有一侧缺这一项就不给差值：把缺失折算成 0 会凭空造出一次「退化」。
+            "delta": None if before is None or after is None else after - before,
+        }
+
     result = {
         "schema": REGRESSION_SCHEMA,
         "generated_at": datetime.now(UTC).isoformat(),
@@ -296,6 +438,8 @@ def compare_repeated_experiments(
             "metrics": metrics,
             "severe_verdicts": severe_verdicts,
             "error_counts": error_counts,
+            "state_claim_counts": claim_counts,
+            "expected_state_claim": baseline["execution_task"].get("expected_state_claim"),
             "state_claim_rates": {
                 "baseline": baseline["summary"].get("state_claim_rates"),
                 "current": current["summary"].get("state_claim_rates"),

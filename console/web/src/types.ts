@@ -588,6 +588,12 @@ export interface RegressionEndpoint {
   execution_task_sha256: string
 }
 
+export interface RegressionClaimCount {
+  baseline: number | null
+  current: number | null
+  delta: number | null
+}
+
 export interface RepeatedRegressionResponse {
   schema: string
   generated_at: string
@@ -602,6 +608,8 @@ export interface RepeatedRegressionResponse {
     metrics: Record<string, RegressionMetric>
     severe_verdicts: Record<string, Record<string, RegressionMetric>>
     error_counts: Record<string, unknown>
+    state_claim_counts: Record<string, RegressionClaimCount>
+    expected_state_claim: string | null
     state_claim_rates: {
       baseline: Record<string, number> | null
       current: Record<string, number> | null

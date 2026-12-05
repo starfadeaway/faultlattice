@@ -93,6 +93,7 @@ def _state() -> dict[str, Any]:
             "harness_errors": {},
             "framework_verdicts": {"completed": 30},
             "model_verdicts": {"explicit_failure": 30},
+            "state_claim_counts": {"success": 0, "failure": 30, "unknown": 0},
             "state_claim_rates": {"success": 0.0, "failure": 1.0, "unknown": 0.0},
         },
     }
@@ -265,6 +266,7 @@ def test_incomplete_current_is_a_valid_failed_regression_with_na(
         model_requests=4,
         framework_verdicts={"completed": 2},
         model_verdicts={"explicit_failure": 2},
+        state_claim_counts={"success": 0, "failure": 2, "unknown": 0},
         state_claim_rates=None,
     )
     _write_state(tmp_path, "current", changed)
